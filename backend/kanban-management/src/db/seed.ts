@@ -70,6 +70,7 @@ async function seed() {
   });
 
   console.log("Platform Admin berhasil dibuat.");
+  process.exit(0);
 }
 
 seed().catch((error) => {
