@@ -3,7 +3,10 @@
 import React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { memberSchema, type MemberFormValues } from "@/lib/validation/member-schema";
+import {
+  memberSchema,
+  type MemberFormValues,
+} from "@/lib/validation/member-schema";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +37,7 @@ export function AddMemberDialog({
     defaultValues: {
       name: "",
       email: "",
-      password: "password123",
+      password: "password123456",
       role: "member",
     },
   });
@@ -92,18 +95,18 @@ export function AddMemberDialog({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="member-password">
-            Password Awal
-          </Label>
+          <Label htmlFor="member-password">Password Awal</Label>
           <Input
             id="member-password"
             type="password"
-            placeholder="Minimal 6 karakter (default: password123)"
+            placeholder="Minimal 6 karakter (default: password123456)"
             error={Boolean(errors.password)}
             {...register("password")}
           />
           {errors.password && (
-            <p className="text-xs text-destructive">{errors.password.message}</p>
+            <p className="text-xs text-destructive">
+              {errors.password.message}
+            </p>
           )}
         </div>
 

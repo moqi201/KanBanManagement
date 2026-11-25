@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     id: `usr-${Date.now()}`,
     name: body.name.trim(),
     email: body.email.trim().toLowerCase(),
-    password: body.password || "password123",
+    password: body.password || "password123456",
     role: "member" as const,
     divisionId: user.divisionId || "div-it",
     divisionName: user.divisionName || "Information Technology",

@@ -4,8 +4,17 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from "lucide-react";
-import { loginSchema, type LoginFormValues } from "@/lib/validation/auth-schema";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Lock,
+  Mail,
+} from "lucide-react";
+import {
+  loginSchema,
+  type LoginFormValues,
+} from "@/lib/validation/auth-schema";
 import { useAuthStore } from "@/store/auth-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +29,8 @@ import {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated, isLoading, error, clearError } = useAuthStore();
+  const { login, isAuthenticated, isLoading, error, clearError } =
+    useAuthStore();
 
   const {
     register,
@@ -51,7 +61,7 @@ export default function LoginPage() {
   const handleQuickFill = (email: string) => {
     clearError();
     setValue("email", email);
-    setValue("password", "password123");
+    setValue("password", "password123456");
   };
 
   return (
@@ -107,7 +117,9 @@ export default function LoginPage() {
                   />
                 </div>
                 {errors.email && (
-                  <p className="text-xs text-destructive">{errors.email.message}</p>
+                  <p className="text-xs text-destructive">
+                    {errors.email.message}
+                  </p>
                 )}
               </div>
 
@@ -127,7 +139,9 @@ export default function LoginPage() {
                   />
                 </div>
                 {errors.password && (
-                  <p className="text-xs text-destructive">{errors.password.message}</p>
+                  <p className="text-xs text-destructive">
+                    {errors.password.message}
+                  </p>
                 )}
               </div>
 
@@ -147,7 +161,7 @@ export default function LoginPage() {
                 <span className="font-heading uppercase tracking-wider font-semibold text-palette-brown">
                   Akun Demo Uji Coba:
                 </span>
-                <span className="text-[11px]">Pass: password123</span>
+                <span className="text-[11px]">Pass: password123456</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
@@ -156,8 +170,12 @@ export default function LoginPage() {
                   onClick={() => handleQuickFill("admin.marketing@kanban.com")}
                   className="rounded-lg border border-palette-sage/30 bg-palette-sage/10 p-2 text-left transition hover:bg-palette-sage/20"
                 >
-                  <p className="font-semibold text-palette-brown">Admin Marketing</p>
-                  <p className="text-[10px] text-muted-foreground">Sarah Jenkins</p>
+                  <p className="font-semibold text-palette-brown">
+                    Admin Marketing
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Sarah Jenkins
+                  </p>
                 </button>
 
                 <button
@@ -165,8 +183,12 @@ export default function LoginPage() {
                   onClick={() => handleQuickFill("member.marketing@kanban.com")}
                   className="rounded-lg border border-border bg-card p-2 text-left transition hover:bg-palette-cream/50"
                 >
-                  <p className="font-semibold text-palette-brown">Member Marketing</p>
-                  <p className="text-[10px] text-muted-foreground">Rian Pratama</p>
+                  <p className="font-semibold text-palette-brown">
+                    Member Marketing
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Rian Pratama
+                  </p>
                 </button>
 
                 <button
@@ -175,7 +197,9 @@ export default function LoginPage() {
                   className="rounded-lg border border-palette-olive/30 bg-palette-olive/10 p-2 text-left transition hover:bg-palette-olive/20"
                 >
                   <p className="font-semibold text-palette-olive">Admin IT</p>
-                  <p className="text-[10px] text-muted-foreground">Alex Wibowo</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Alex Wibowo
+                  </p>
                 </button>
 
                 <button
@@ -184,7 +208,9 @@ export default function LoginPage() {
                   className="rounded-lg border border-border bg-card p-2 text-left transition hover:bg-palette-cream/50"
                 >
                   <p className="font-semibold text-palette-olive">Member IT</p>
-                  <p className="text-[10px] text-muted-foreground">Dimas Setiawan</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Dimas Setiawan
+                  </p>
                 </button>
               </div>
             </div>

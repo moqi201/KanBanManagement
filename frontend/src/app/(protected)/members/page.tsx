@@ -75,7 +75,7 @@ export default function MembersPage() {
       await memberApi.addMember({
         name: values.name,
         email: values.email,
-        password: values.password || "password123",
+        password: values.password || "password123456",
       });
       await fetchMembers();
       setIsSubmitting(false);
