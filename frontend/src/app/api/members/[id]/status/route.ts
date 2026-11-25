@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import mockDb from "@/data/mock-db.json";
 import { getCurrentUserFromCookie } from "@/lib/mock-session";
+import { isMockEnabled, proxyToBackend } from "@/lib/proxy";
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  if (!isMockEnabled()) {
+    return proxyToBackend(request, `/api/members/${id}/status`);
+  }
+
   const user = await getCurrentUserFromCookie();
   if (!user) {
     return NextResponse.json(
@@ -21,7 +27,6 @@ export async function PATCH(
     );
   }
 
-  const { id } = await params;
   const memberIndex = mockDb.users.findIndex(
     (u) => u.id === id && u.divisionId === user.divisionId
   );

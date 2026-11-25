@@ -2,8 +2,13 @@ import { NextResponse } from "next/server";
 import mockDb from "@/data/mock-db.json";
 import { getCurrentUserFromCookie } from "@/lib/mock-session";
 import { Task, TaskAssignee } from "@/types/task";
+import { isMockEnabled, proxyToBackend } from "@/lib/proxy";
 
 export async function GET(request: Request) {
+  if (!isMockEnabled()) {
+    return proxyToBackend(request, "/api/tasks");
+  }
+
   const user = await getCurrentUserFromCookie();
   if (!user) {
     return NextResponse.json(
@@ -50,6 +55,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isMockEnabled()) {
+    return proxyToBackend(request, "/api/tasks");
+  }
+
   const user = await getCurrentUserFromCookie();
   if (!user) {
     return NextResponse.json(

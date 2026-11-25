@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import mockDb from "@/data/mock-db.json";
 import { setSessionCookie } from "@/lib/mock-session";
+import { isMockEnabled, proxyToBackend } from "@/lib/proxy";
 
 export async function POST(request: Request) {
+  if (!isMockEnabled()) {
+    return proxyToBackend(request, "/api/auth/login");
+  }
+
   try {
     const { email, password } = await request.json();
 

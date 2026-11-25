@@ -103,10 +103,12 @@ export default function DashboardPage() {
                 </h1>
                 <Badge
                   variant={
-                    user.divisionId === "div-marketing" ? "marketing" : "it"
+                    user.divisionId?.includes("mkt") || user.divisionName?.toLowerCase().includes("marketing")
+                      ? "marketing"
+                      : "it"
                   }
                 >
-                  {user.divisionName || user.divisionId}
+                  {user.divisionName || (user.divisionId?.includes("it") ? "Information Technology" : user.divisionId?.includes("mkt") ? "Marketing" : user.divisionId || "General")}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground capitalize font-sans">

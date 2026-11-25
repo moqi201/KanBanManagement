@@ -2,11 +2,17 @@ import { NextResponse } from "next/server";
 import mockDb from "@/data/mock-db.json";
 import { getCurrentUserFromCookie } from "@/lib/mock-session";
 import { Task, TaskAssignee } from "@/types/task";
+import { isMockEnabled, proxyToBackend } from "@/lib/proxy";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  if (!isMockEnabled()) {
+    return proxyToBackend(request, `/api/tasks/${id}`);
+  }
+
   const user = await getCurrentUserFromCookie();
   if (!user) {
     return NextResponse.json(
@@ -15,7 +21,6 @@ export async function GET(
     );
   }
 
-  const { id } = await params;
   const task = (mockDb.tasks as unknown as Task[]).find(
     (t) => t.id === id && t.divisionId === user.divisionId
   );
@@ -39,6 +44,11 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  if (!isMockEnabled()) {
+    return proxyToBackend(request, `/api/tasks/${id}`);
+  }
+
   const user = await getCurrentUserFromCookie();
   if (!user) {
     return NextResponse.json(
@@ -47,7 +57,6 @@ export async function PATCH(
     );
   }
 
-  const { id } = await params;
   const taskList = mockDb.tasks as unknown as Task[];
   const taskIndex = taskList.findIndex(
     (t) => t.id === id && t.divisionId === user.divisionId
@@ -99,9 +108,14 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  if (!isMockEnabled()) {
+    return proxyToBackend(request, `/api/tasks/${id}`);
+  }
+
   const user = await getCurrentUserFromCookie();
   if (!user) {
     return NextResponse.json(
@@ -110,7 +124,6 @@ export async function DELETE(
     );
   }
 
-  const { id } = await params;
   const taskList = mockDb.tasks as unknown as Task[];
   const taskIndex = taskList.findIndex(
     (t) => t.id === id && t.divisionId === user.divisionId
