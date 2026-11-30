@@ -23,9 +23,6 @@
     "zod": "^3.24.1",
     "zustand": "^5.0.2"
   },
-  "optionalDependencies": {
-    "@next/swc-win32-x64-msvc": "15.1.0"
-  },
   "devDependencies": {
     "@types/node": "^22.10.1",
     "@types/react": "^19.0.0",

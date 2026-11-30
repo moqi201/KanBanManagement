@@ -5,18 +5,14 @@ export interface Member {
   name: string;
   email: string;
   role: Role;
-  divisionId: string;
-  isActive: boolean;
-  createdAt?: string;
+  status: "active" | "inactive";
+  division_id: string;
+  created_at?: string;
 }
 
 export interface CreateMemberInput {
   name: string;
   email: string;
   password?: string;
-}
-
-export interface UpdateMemberInput {
-  name?: string;
-  email?: string;
+  role?: string;
 }

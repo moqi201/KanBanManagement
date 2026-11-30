@@ -58,7 +58,7 @@ authRoutes.post(
         email,
         password
       );
-
+      const isProduction = process.env.NODE_ENV === "production";
       setCookie(
         c,
         SESSION_COOKIE_NAME,
@@ -66,7 +66,7 @@ authRoutes.post(
         {
           httpOnly: true,
           secure: isProduction,
-          sameSite: "Lax",
+          sameSite: isProduction ? "None" : "Lax",
           path: "/",
           maxAge: SESSION_TTL_SECONDS,
           expires: result.expiresAt,
@@ -133,6 +133,7 @@ authRoutes.post(
     deleteCookie(c, SESSION_COOKIE_NAME, {
       path: "/",
       secure: isProduction,
+      sameSite: isProduction ? "None" : "Lax",
     });
 
     try {

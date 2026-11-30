@@ -3,10 +3,7 @@
 import React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  memberSchema,
-  type MemberFormValues,
-} from "@/lib/validation/member-schema";
+import { memberSchema, type MemberFormValues } from "@/lib/validation/member-schema";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +34,6 @@ export function AddMemberDialog({
     defaultValues: {
       name: "",
       email: "",
-      password: "password123456",
       role: "member",
     },
   });
@@ -95,19 +91,17 @@ export function AddMemberDialog({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="member-password">Password Awal</Label>
-          <Input
-            id="member-password"
-            type="password"
-            placeholder="Minimal 6 karakter (default: password123456)"
-            error={Boolean(errors.password)}
-            {...register("password")}
-          />
-          {errors.password && (
-            <p className="text-xs text-destructive">
-              {errors.password.message}
-            </p>
-          )}
+          <Label htmlFor="member-role" required>
+            Hak Akses (Role)
+          </Label>
+          <select
+            id="member-role"
+            className="flex h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-palette-olive font-sans"
+            {...register("role")}
+          >
+            <option value="member">Member (Hanya Kelola Task)</option>
+            <option value="admin">Admin Divisi (Kelola Task & Anggota)</option>
+          </select>
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">

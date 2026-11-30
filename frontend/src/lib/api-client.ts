@@ -1,28 +1,44 @@
-export async function apiFetch<T>(
-  url: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
-    headers.set("Content-Type", "application/json");
-  }
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
-  const res = await fetch(url, {
+export interface BackendApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  errors?: unknown[];
+}
+
+export async function apiFetch<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE_URL}${endpoint}`, {
     ...options,
-    headers,
-    credentials: "include",
+    credentials: "include", // Wajib agar HttpOnly cookie session selalu dikirim ke Hono
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
   });
 
-  const contentType = res.headers.get("content-type");
-  let data: any = null;
-  if (contentType && contentType.includes("application/json")) {
-    data = await res.json();
+  let json: BackendApiResponse<T>;
+  try {
+    json = await res.json();
+  } catch {
+    throw new Error(`Respons server tidak valid (HTTP ${res.status})`);
   }
 
-  if (!res.ok) {
-    const message = data?.message || `Request failed with status ${res.status}`;
-    throw new Error(message);
+  if (!res.ok || json.success === false) {
+    throw new Error(json.message || `Request gagal (HTTP ${res.status})`);
   }
 
-  return data as T;
+  return json.data;
+}
+
+// Helper untuk mengekstrak array jika backend membungkusnya di dalam properti object
+export function extractList<T>(raw: unknown, keys: string[]): T[] {
+  if (Array.isArray(raw)) return raw as T[];
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    for (const k of keys) {
+      if (Array.isArray(obj[k])) return obj[k] as T[];
+    }
+  }
+  return [];
 }

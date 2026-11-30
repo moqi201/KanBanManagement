@@ -67,14 +67,13 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       const { search, statusFilter, priorityFilter } = get();
 
       const activeFilters: TaskFilters = {
-        q: customFilters?.q ?? (search ? search : undefined),
+        search: customFilters?.search ?? (search ? search : undefined),
         status:
           customFilters?.status ??
           (statusFilter !== "all" ? (statusFilter as TaskStatus) : undefined),
         priority:
           customFilters?.priority ??
           (priorityFilter !== "all" ? (priorityFilter as TaskPriority) : undefined),
-        assigneeId: customFilters?.assigneeId,
       };
 
       const tasks = await taskApi.getTasks(activeFilters);
@@ -192,7 +191,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
 
   resetFilters: () => {
     set({ search: "", statusFilter: "all", priorityFilter: "all", onlyMyTasks: false });
-    get().fetchTasks({ q: undefined, status: undefined, priority: undefined, assigneeId: undefined });
+    get().fetchTasks({ search: undefined, status: undefined, priority: undefined });
   },
 
   setSelectedTask: (task: Task | null) => set({ selectedTask: task }),

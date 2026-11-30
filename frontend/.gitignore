@@ -50,6 +50,3 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
-
-# Agents & AI skills
-.agents/
