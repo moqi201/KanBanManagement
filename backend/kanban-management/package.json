@@ -14,7 +14,7 @@
     "argon2": "^0.45.2",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.20",
-    "lucide-react": "^1.80.0",
+    "lucide-react": "^1.84.0",
     "mysql2": "^3.24.6",
     "next": "16.4.6",
     "react": "19.3.0",

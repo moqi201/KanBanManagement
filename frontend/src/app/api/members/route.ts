@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   }
 
   const members: Member[] = mockDb.users
-    .filter((u) => u.divisionId === user.divisionId)
+    .filter((u) => u.divisionId === user.division_id)
     .map(({ password: _, ...safe }) => safe as unknown as Member);
 
   return NextResponse.json({
@@ -72,8 +72,8 @@ export async function POST(request: Request) {
     email: body.email.trim().toLowerCase(),
     password: body.password || "password123456",
     role: "member" as const,
-    divisionId: user.divisionId || "div-it",
-    divisionName: user.divisionName || "Information Technology",
+    divisionId: user.division_id || "div-it",
+    divisionName: user.division_name || "Information Technology",
     avatar: body.name
       .split(" ")
       .map((n: string) => n[0])

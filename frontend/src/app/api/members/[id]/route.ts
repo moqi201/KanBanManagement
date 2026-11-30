@@ -28,7 +28,7 @@ export async function PATCH(
   }
 
   const memberIndex = mockDb.users.findIndex(
-    (u) => u.id === id && u.divisionId === user.divisionId
+    (u) => u.id === id && u.divisionId === user.division_id
   );
 
   if (memberIndex === -1) {

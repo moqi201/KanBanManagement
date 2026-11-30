@@ -13,7 +13,11 @@ export async function getCurrentUserFromCookie(): Promise<User | null> {
   if (!user) return null;
 
   const { password, ...safeUser } = user;
-  return safeUser as User;
+  return {
+    ...safeUser,
+    division_id: safeUser.divisionId,
+    division_name: safeUser.divisionName,
+  } as unknown as User;
 }
 
 export async function setSessionCookie(userId: string) {

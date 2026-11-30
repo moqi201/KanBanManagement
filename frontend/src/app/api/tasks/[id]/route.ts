@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import mockDb from "@/data/mock-db.json";
 import { getCurrentUserFromCookie } from "@/lib/mock-session";
-import { Task, TaskAssignee } from "@/types/task";
+import { Task, TaskAssigneeItem as TaskAssignee } from "@/types/task";
 import { isMockEnabled, proxyToBackend } from "@/lib/proxy";
 
 export async function GET(
@@ -21,9 +21,9 @@ export async function GET(
     );
   }
 
-  const task = (mockDb.tasks as unknown as Task[]).find(
-    (t) => t.id === id && t.divisionId === user.divisionId
-  );
+  const task = (mockDb.tasks as any[]).find(
+    (t) => t.id === id && t.divisionId === user.division_id
+  ) as Task | undefined;
   if (!task) {
     return NextResponse.json(
       { success: false, message: "Tugas tidak ditemukan.", errors: [] },
@@ -57,9 +57,9 @@ export async function PATCH(
     );
   }
 
-  const taskList = mockDb.tasks as unknown as Task[];
+  const taskList = mockDb.tasks as any[];
   const taskIndex = taskList.findIndex(
-    (t) => t.id === id && t.divisionId === user.divisionId
+    (t) => t.id === id && t.divisionId === user.division_id
   );
   if (taskIndex === -1) {
     return NextResponse.json(
@@ -124,9 +124,9 @@ export async function DELETE(
     );
   }
 
-  const taskList = mockDb.tasks as unknown as Task[];
+  const taskList = mockDb.tasks as any[];
   const taskIndex = taskList.findIndex(
-    (t) => t.id === id && t.divisionId === user.divisionId
+    (t) => t.id === id && t.divisionId === user.division_id
   );
   if (taskIndex === -1) {
     return NextResponse.json(

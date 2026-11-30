@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import mockDb from "@/data/mock-db.json";
 import { getCurrentUserFromCookie } from "@/lib/mock-session";
-import { Task, TaskAssignee } from "@/types/task";
+import { Task, TaskAssigneeItem as TaskAssignee } from "@/types/task";
 import { isMockEnabled, proxyToBackend } from "@/lib/proxy";
 
 export async function GET(request: Request) {
@@ -23,9 +23,9 @@ export async function GET(request: Request) {
   const q = (searchParams.get("q") || searchParams.get("search"))?.toLowerCase().trim();
   const assigneeId = searchParams.get("assigneeId");
 
-  let tasks = (mockDb.tasks as unknown as Task[]).filter(
-    (t) => t.divisionId === user.divisionId
-  );
+  let tasks = (mockDb.tasks as any[]).filter(
+    (t) => t.divisionId === user.division_id
+  ) as Task[];
 
   if (status && status !== "all") {
     tasks = tasks.filter((t) => t.status === status);
@@ -86,13 +86,13 @@ export async function POST(request: Request) {
       assignedAt: new Date().toISOString(),
     }));
 
-  const newTask: Task = {
+  const newTask = {
     id: `tsk-${Date.now()}`,
     title: body.title.trim(),
     description: body.description?.trim() || null,
     status: body.status || "todo",
     priority: body.priority || "medium",
-    divisionId: user.divisionId || "div-it",
+    divisionId: user.division_id || "div-it",
     dueDate: body.dueDate || body.due_date || null,
     createdBy: user.id,
     createdAt: new Date().toISOString(),
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     assignees: matchedAssignees,
   };
 
-  (mockDb.tasks as unknown as Task[]).unshift(newTask);
+  (mockDb.tasks as any[]).unshift(newTask);
 
   return NextResponse.json(
     {
