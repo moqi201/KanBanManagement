@@ -141,7 +141,7 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            {/* Quick-Fill Demo Section */}
+            {/* Quick-Fill Demo Section
             <div className="pt-4 border-t border-border space-y-2.5">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="font-heading uppercase tracking-wider font-semibold text-palette-brown">
@@ -187,7 +187,7 @@ export default function LoginPage() {
                   <p className="text-[10px] text-muted-foreground">Dimas Setiawan</p>
                 </button>
               </div>
-            </div>
+            </div> */}
           </CardContent>
         </Card>
 
