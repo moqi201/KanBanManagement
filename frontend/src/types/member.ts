@@ -13,6 +13,6 @@ export interface Member {
 export interface CreateMemberInput {
   name: string;
   email: string;
-  password?: string;
-  role?: string;
+  password: string;
+  role?: Role;
 }

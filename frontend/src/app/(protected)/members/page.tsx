@@ -69,26 +69,27 @@ export default function MembersPage() {
   };
 
   const handleAddMember = async (values: MemberFormValues) => {
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      await memberApi.addMember({
-        name: values.name,
-        email: values.email,
-        role: values.role,
-      });
-      await fetchMembers();
-      setIsSubmitting(false);
-      toast.success(`Anggota "${values.name}" berhasil ditambahkan`);
-      return true;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal menambahkan anggota";
-      setError(msg);
-      setIsSubmitting(false);
-      toast.error(msg);
-      return false;
-    }
-  };
+  setIsSubmitting(true);
+  setError(null);
+  try {
+    await memberApi.addMember({
+      name: values.name,
+      email: values.email,
+      password: values.password,
+      role: values.role,
+    });
+    await fetchMembers();
+    setIsSubmitting(false);
+    toast.success(`Anggota "${values.name}" berhasil ditambahkan`);
+    return true;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Gagal menambahkan anggota";
+    setError(msg);
+    setIsSubmitting(false);
+    toast.error(msg);
+    return false;
+  }
+};
 
   const handleToggleStatus = async (member: Member) => {
     const nextStatus = member.status === "active" ? "inactive" : "active";
