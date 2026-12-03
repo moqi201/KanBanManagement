@@ -1,36 +1,35 @@
 import { z } from "zod";
 
-const taskStatuses = ["todo", "in_progress", "done"] as const;
-const taskPriorities = ["low", "medium", "high"] as const;
+const dateStringRegex = /^\d{4}-\d{2}-\d{2}$/;
 
-const dueDateSchema = z
+const optionalDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.")
-  .refine((value) => {
-    const date = new Date(`${value}T00:00:00.000Z`);
+  .regex(dateStringRegex, "Format tanggal harus YYYY-MM-DD.")
+  .nullable()
+  .optional();
 
-    return (
-      !Number.isNaN(date.getTime()) &&
-      date.toISOString().slice(0, 10) === value
-    );
-  }, "Tanggal tidak valid.");
+export const taskQuerySchema = z.object({
+  q: z.string().trim().max(160).optional(),
+  status: z.enum(["todo", "in_progress", "done"]).optional(),
+  priority: z.enum(["low", "medium", "high"]).optional(),
+  assigneeId: z.string().uuid().optional(),
+  from: z.string().regex(dateStringRegex).optional(),
+  to: z.string().regex(dateStringRegex).optional(),
+  unscheduled: z.enum(["true", "false"]).optional(),
+});
 
-const assigneeIdsSchema = z
-  .array(z.string().uuid("ID assignee harus berupa UUID."))
-  .max(100, "Maksimal 100 assignee dalam satu task.")
-  .refine(
-    (ids) => new Set(ids).size === ids.length,
-    "ID assignee tidak boleh duplikat."
-  );
-
-export const taskQuerySchema = z
+export const calendarTaskQuerySchema = z
   .object({
-    q: z.string().trim().max(160).optional(),
-    status: z.enum(taskStatuses).optional(),
-    priority: z.enum(taskPriorities).optional(),
+    from: z.string().regex(dateStringRegex, "Format tanggal mulai harus YYYY-MM-DD."),
+    to: z.string().regex(dateStringRegex, "Format tanggal akhir harus YYYY-MM-DD."),
+    status: z.enum(["todo", "in_progress", "done"]).optional(),
+    priority: z.enum(["low", "medium", "high"]).optional(),
     assigneeId: z.string().uuid().optional(),
   })
-  .strict();
+  .refine((data) => data.from <= data.to, {
+    message: "Tanggal 'from' tidak boleh lebih besar dari 'to'.",
+    path: ["from"],
+  });
 
 export const createTaskSchema = z
   .object({
@@ -39,22 +38,25 @@ export const createTaskSchema = z
       .trim()
       .min(1, "Judul task wajib diisi.")
       .max(160, "Judul task maksimal 160 karakter."),
-
-    description: z
-      .string()
-      .max(10000, "Deskripsi maksimal 10.000 karakter.")
-      .nullable()
-      .optional(),
-
-    status: z.enum(taskStatuses).optional(),
-
-    priority: z.enum(taskPriorities).optional(),
-
-    dueDate: dueDateSchema.nullable().optional(),
-
-    assigneeIds: assigneeIdsSchema.optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    status: z.enum(["todo", "in_progress", "done"]).optional().default("todo"),
+    priority: z.enum(["low", "medium", "high"]).optional().default("medium"),
+    startDate: optionalDateSchema,
+    dueDate: optionalDateSchema,
+    assigneeIds: z.array(z.string().uuid()).max(20).optional().default([]),
   })
-  .strict();
+  .refine(
+    (data) => {
+      if (data.startDate && data.dueDate) {
+        return data.startDate <= data.dueDate;
+      }
+      return true;
+    },
+    {
+      message: "Tanggal mulai tidak boleh melewati tenggat waktu.",
+      path: ["startDate"],
+    }
+  );
 
 export const updateTaskSchema = z
   .object({
@@ -64,30 +66,27 @@ export const updateTaskSchema = z
       .min(1, "Judul task wajib diisi.")
       .max(160, "Judul task maksimal 160 karakter.")
       .optional(),
-
-    description: z
-      .string()
-      .max(10000, "Deskripsi maksimal 10.000 karakter.")
-      .nullable()
-      .optional(),
-
-    status: z.enum(taskStatuses).optional(),
-
-    priority: z.enum(taskPriorities).optional(),
-
-    dueDate: dueDateSchema.nullable().optional(),
-
-    assigneeIds: assigneeIdsSchema.optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    status: z.enum(["todo", "in_progress", "done"]).optional(),
+    priority: z.enum(["low", "medium", "high"]).optional(),
+    startDate: optionalDateSchema,
+    dueDate: optionalDateSchema,
+    assigneeIds: z.array(z.string().uuid()).max(20).optional(),
   })
-  .strict()
   .refine(
-    (data) =>
-      Object.values(data).some((value) => value !== undefined),
+    (data) => {
+      if (data.startDate && data.dueDate) {
+        return data.startDate <= data.dueDate;
+      }
+      return true;
+    },
     {
-      message: "Minimal satu field harus diubah.",
+      message: "Tanggal mulai tidak boleh melewati tenggat waktu.",
+      path: ["startDate"],
     }
   );
 
 export type TaskQueryInput = z.infer<typeof taskQuerySchema>;
+export type CalendarTaskQueryInput = z.infer<typeof calendarTaskQuerySchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;

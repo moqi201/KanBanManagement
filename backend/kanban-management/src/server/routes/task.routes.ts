@@ -10,6 +10,7 @@ import { requireDivisionMember } from "../middleware/permission.middleware";
 
 import {
   taskQuerySchema,
+  calendarTaskQuerySchema,
   createTaskSchema,
   updateTaskSchema,
 } from "../validators/task.schema";
@@ -17,6 +18,7 @@ import {
 import {
   TaskServiceError,
   getAllTasks,
+  getCalendarTasks,
   getTaskById,
   createTask,
   updateTask,
@@ -85,6 +87,23 @@ const validateTaskQuery = zValidator(
   }
 );
 
+const validateCalendarQuery = zValidator(
+  "query",
+  calendarTaskQuerySchema,
+  (result, c) => {
+    if (!result.success) {
+      return c.json(
+        {
+          success: false,
+          message: "Parameter rentang tanggal kalender tidak valid.",
+          errors: formatValidationErrors(result.error.issues),
+        },
+        400
+      );
+    }
+  }
+);
+
 const validateCreateTask = zValidator(
   "json",
   createTaskSchema,
@@ -137,6 +156,29 @@ taskRoutes.get(
           tasks: data,
           total: data.length,
         },
+      });
+    } catch (error) {
+      return handleTaskError(c, error);
+    }
+  }
+);
+
+// GET /api/tasks/calendar?from=2026-11-01T00:00:00.000Z&to=2026-11-30T23:59:59.999Z
+// WAJIB di atas GET /tasks/:id agar "calendar" tidak dianggap sebagai :id
+taskRoutes.get(
+  "/tasks/calendar",
+  validateCalendarQuery,
+  async (c) => {
+    try {
+      const user = c.get("authUser");
+      const query = c.req.valid("query");
+
+      const data = await getCalendarTasks(user, query);
+
+      return c.json({
+        success: true,
+        message: "Data kalender dan laci tugas berhasil diambil.",
+        data,
       });
     } catch (error) {
       return handleTaskError(c, error);

@@ -4,8 +4,13 @@ import {
   asc,
   desc,
   eq,
+  gte,
   inArray,
+  isNotNull,
+  isNull,
   like,
+  lte,
+  or,
 } from "drizzle-orm";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
@@ -20,6 +25,7 @@ import {
 import type { AuthenticatedUser } from "../types";
 
 import type {
+  CalendarTaskQueryInput,
   CreateTaskInput,
   TaskQueryInput,
   UpdateTaskInput,
@@ -197,6 +203,36 @@ export async function getAllTasks(
     );
   }
 
+  if (filters.unscheduled === "true") {
+    conditions.push(
+      and(isNull(tasks.startDate), isNull(tasks.dueDate))!
+    );
+  } else {
+    const dateConditions = [];
+
+    if (filters.from) {
+      dateConditions.push(gte(tasks.dueDate, filters.from));
+    }
+
+    if (filters.to) {
+      dateConditions.push(lte(tasks.dueDate, filters.to));
+    }
+
+    if (filters.unscheduled === "false") {
+      if (dateConditions.length > 0) {
+        conditions.push(and(...dateConditions)!);
+      } else {
+        conditions.push(
+          or(isNotNull(tasks.startDate), isNotNull(tasks.dueDate))!
+        );
+      }
+    } else if (dateConditions.length > 0) {
+      conditions.push(
+        or(and(...dateConditions), isNull(tasks.dueDate))!
+      );
+    }
+  }
+
   const taskRows = await db
     .select()
     .from(tasks)
@@ -215,6 +251,104 @@ export async function getAllTasks(
     ...task,
     assignees: assigneeMap.get(task.id) ?? [],
   }));
+}
+
+export async function getCalendarTasks(
+  user: AuthenticatedUser,
+  query: CalendarTaskQueryInput
+) {
+  const divisionId = getDivisionId(user);
+
+  await ensureActiveDivision(divisionId);
+
+  const baseConditions = [eq(tasks.divisionId, divisionId)];
+
+  if (query.status) {
+    baseConditions.push(eq(tasks.status, query.status));
+  }
+
+  if (query.priority) {
+    baseConditions.push(eq(tasks.priority, query.priority));
+  }
+
+  if (query.assigneeId) {
+    const assignedTaskIds = db
+      .select({ taskId: taskAssignees.taskId })
+      .from(taskAssignees)
+      .where(
+        and(
+          eq(taskAssignees.userId, query.assigneeId),
+          eq(taskAssignees.divisionId, divisionId)
+        )
+      );
+
+    baseConditions.push(inArray(tasks.id, assignedTaskIds));
+  }
+
+  // 1. Tugas terjadwal yang beririsan dengan rentang [from, to]
+  const scheduledRows = await db
+    .select()
+    .from(tasks)
+    .where(
+      and(
+        ...baseConditions,
+        or(
+          // Rentang multi-hari: mulai <= to DAN selesai >= from
+          and(
+            isNotNull(tasks.startDate),
+            isNotNull(tasks.dueDate),
+            lte(tasks.startDate, query.to),
+            gte(tasks.dueDate, query.from)
+          ),
+          // Hanya dueDate di dalam rentang kalender
+          and(
+            isNull(tasks.startDate),
+            isNotNull(tasks.dueDate),
+            gte(tasks.dueDate, query.from),
+            lte(tasks.dueDate, query.to)
+          ),
+          // Hanya startDate di dalam rentang kalender
+          and(
+            isNotNull(tasks.startDate),
+            isNull(tasks.dueDate),
+            gte(tasks.startDate, query.from),
+            lte(tasks.startDate, query.to)
+          )
+        )!
+      )
+    )
+    .orderBy(asc(tasks.startDate), asc(tasks.dueDate), desc(tasks.createdAt));
+
+  // 2. Tugas tanpa tanggal sama sekali untuk panel "Laci tugas"
+  const unscheduledRows = await db
+    .select()
+    .from(tasks)
+    .where(
+      and(
+        ...baseConditions,
+        isNull(tasks.startDate),
+        isNull(tasks.dueDate)
+      )
+    )
+    .orderBy(desc(tasks.createdAt), desc(tasks.id));
+
+  const allTaskIds = [
+    ...scheduledRows.map((t) => t.id),
+    ...unscheduledRows.map((t) => t.id),
+  ];
+
+  const assigneeMap = await getTaskAssignees(allTaskIds, divisionId);
+
+  return {
+    scheduledTasks: scheduledRows.map((task) => ({
+      ...task,
+      assignees: assigneeMap.get(task.id) ?? [],
+    })),
+    unscheduledTasks: unscheduledRows.map((task) => ({
+      ...task,
+      assignees: assigneeMap.get(task.id) ?? [],
+    })),
+  };
 }
 
 export async function getTaskById(
@@ -281,6 +415,7 @@ export async function createTask(
       createdBy: user.id,
       title: input.title,
       description: input.description ?? null,
+      startDate: input.startDate ?? null,
       status: input.status ?? "todo",
       priority: input.priority ?? "medium",
       dueDate: input.dueDate ?? null,
@@ -328,6 +463,18 @@ export async function updateTask(
       );
     }
 
+    const nextStartDate =
+      input.startDate !== undefined ? input.startDate : task.startDate;
+    const nextDueDate =
+      input.dueDate !== undefined ? input.dueDate : task.dueDate;
+
+    if (nextStartDate && nextDueDate && nextStartDate > nextDueDate) {
+      throw new TaskServiceError(
+        "Tanggal mulai tidak boleh melewati tenggat waktu.",
+        400
+      );
+    }
+
     if (
       user.role === "member" &&
       task.createdBy !== user.id
@@ -357,6 +504,7 @@ export async function updateTask(
     const updates: {
       title?: string;
       description?: string | null;
+      startDate?: string | null;
       status?: "todo" | "in_progress" | "done";
       priority?: "low" | "medium" | "high";
       dueDate?: string | null;
@@ -371,6 +519,10 @@ export async function updateTask(
 
     if (input.description !== undefined) {
       updates.description = input.description;
+    }
+
+    if (input.startDate !== undefined) {
+      updates.startDate = input.startDate;
     }
 
     if (input.status !== undefined) {
