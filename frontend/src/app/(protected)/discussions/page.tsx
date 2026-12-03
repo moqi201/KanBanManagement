@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DivisionDiscussionRoom } from "@/components/discussion/division-discussion-room";
 import { AppFooter } from "@/components/layout/app-footer";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { PageSessionSkeleton } from "@/components/ui/skeleton";
 
 export default function DiscussionsPage() {
@@ -68,9 +69,7 @@ export default function DiscussionsPage() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
             {/* Left Brand & Division Info */}
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-palette-olive text-palette-cream font-heading font-bold text-sm shadow-sm">
-                KM
-              </div>
+              <BrandLogo size={36} />
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="font-heading text-lg font-bold uppercase tracking-wide text-palette-brown">

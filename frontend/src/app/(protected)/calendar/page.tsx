@@ -13,6 +13,7 @@ import { CreateTaskDialog } from "@/components/task/create-task-dialog";
 import { TaskDetailDialog } from "@/components/task/task-detail-dialog";
 import { DeleteTaskDialog } from "@/components/task/delete-task-dialog";
 import { AppFooter } from "@/components/layout/app-footer";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { PageSessionSkeleton } from "@/components/ui/skeleton";
 
 export default function CalendarPage() {
@@ -78,9 +79,7 @@ export default function CalendarPage() {
         <header className="border-b border-border bg-card px-4 py-3 sm:px-6">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-palette-olive text-palette-cream font-heading font-bold text-sm shadow-sm">
-                KM
-              </div>
+              <BrandLogo size={36} />
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="font-heading text-lg font-bold uppercase tracking-wide text-palette-brown">
