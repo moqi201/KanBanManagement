@@ -10,7 +10,7 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME ?? "kanban_management",
 
   ssl:
-    process.env.DB_ENABLE_SSL === "true"
+    process.env.DB_ENABLE_SSL === "true" || process.env.DB_SSL === "true"
       ? {
           minVersion: "TLSv1.2",
           rejectUnauthorized: true,
