@@ -7,7 +7,7 @@ interface BrandLogoProps {
   className?: string;
 }
 
-export function BrandLogo({ size = 36, className }: BrandLogoProps) {
+export function BrandLogo({ size = 44, className }: BrandLogoProps) {
   return (
     <div
       className={cn(
@@ -21,7 +21,7 @@ export function BrandLogo({ size = 36, className }: BrandLogoProps) {
         alt="Kanban Management"
         width={size}
         height={size}
-        className="h-full w-full object-contain p-0.5"
+        className="h-full w-full object-contain"
         priority
       />
     </div>

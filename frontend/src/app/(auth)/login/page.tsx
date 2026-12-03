@@ -61,7 +61,7 @@ export default function LoginPage() {
         {/* Brand Header */}
         <div className="text-center space-y-2">
           <div className="flex justify-center pb-1">
-            <BrandLogo size={48} className="rounded-xl" />
+            <BrandLogo size={72} className="rounded-xl" />
           </div>
           <div className="inline-flex items-center gap-2 rounded-md bg-palette-olive/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-palette-olive">
             Divisional Task System

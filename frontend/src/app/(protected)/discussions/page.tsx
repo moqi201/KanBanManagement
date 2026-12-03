@@ -69,7 +69,7 @@ export default function DiscussionsPage() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
             {/* Left Brand & Division Info */}
             <div className="flex items-center gap-3">
-              <BrandLogo size={36} />
+              <BrandLogo size={44} />
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="font-heading text-lg font-bold uppercase tracking-wide text-palette-brown">
