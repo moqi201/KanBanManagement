@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DivisionDiscussionRoom } from "@/components/discussion/division-discussion-room";
 import { AppFooter } from "@/components/layout/app-footer";
+import { PageSessionSkeleton } from "@/components/ui/skeleton";
 
 export default function DiscussionsPage() {
   const router = useRouter();
@@ -41,11 +42,7 @@ export default function DiscussionsPage() {
   };
 
   if (isCheckingSession) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground font-sans">
-        Memeriksa sesi login...
-      </div>
-    );
+    return <PageSessionSkeleton />;
   }
 
   if (!user || user.role === "platform_admin") {

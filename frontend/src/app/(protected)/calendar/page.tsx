@@ -13,6 +13,7 @@ import { CreateTaskDialog } from "@/components/task/create-task-dialog";
 import { TaskDetailDialog } from "@/components/task/task-detail-dialog";
 import { DeleteTaskDialog } from "@/components/task/delete-task-dialog";
 import { AppFooter } from "@/components/layout/app-footer";
+import { PageSessionSkeleton } from "@/components/ui/skeleton";
 
 export default function CalendarPage() {
   const router = useRouter();
@@ -52,11 +53,7 @@ export default function CalendarPage() {
   };
 
   if (isCheckingSession) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground font-sans">
-        Memeriksa sesi login...
-      </div>
-    );
+    return <PageSessionSkeleton />;
   }
 
   if (!user || user.role === "platform_admin") {

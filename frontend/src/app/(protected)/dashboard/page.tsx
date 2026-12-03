@@ -24,6 +24,10 @@ import { TaskDetailDialog } from "@/components/task/task-detail-dialog";
 import { DeleteTaskDialog } from "@/components/task/delete-task-dialog";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { AppFooter } from "@/components/layout/app-footer";
+import {
+  PageSessionSkeleton,
+  KanbanBoardSkeleton,
+} from "@/components/ui/skeleton";
 import { PlatformAdminView } from "@/components/divisions/platform-admin-view";
 
 export default function DashboardPage() {
@@ -65,11 +69,7 @@ export default function DashboardPage() {
   };
 
   if (isCheckingSession) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground font-sans">
-        Memeriksa sesi login...
-      </div>
-    );
+    return <PageSessionSkeleton />;
   }
 
   if (!user) {
@@ -296,14 +296,7 @@ export default function DashboardPage() {
 
             {/* 3 Columns Kanban Board */}
             {isLoading && tasks.length === 0 ? (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                {[1, 2, 3].map((col) => (
-                  <div
-                    key={col}
-                    className="h-[400px] rounded-xl border border-border bg-palette-cream/20 animate-pulse p-4"
-                  />
-                ))}
-              </div>
+              <KanbanBoardSkeleton />
             ) : (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 items-start">
                 <KanbanColumn
