@@ -8,6 +8,7 @@
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+.agents/
 
 # Next.js build output
 /.next/
