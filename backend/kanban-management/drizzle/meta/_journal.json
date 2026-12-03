@@ -15,6 +15,13 @@
       "when": 1795366072483,
       "tag": "0001_platform_admin_dynamic_divisions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796296304555,
+      "tag": "0002_thankful_kat_farrell",
+      "breakpoints": true
     }
   ]
 }
