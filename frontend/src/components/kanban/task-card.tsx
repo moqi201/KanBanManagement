@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Calendar, Check, Edit3, GripVertical } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Check,
+  Edit3,
+  GripVertical,
+} from "lucide-react";
 import { Task } from "@/types/task";
 import { Badge } from "@/components/ui/badge";
 import { useKanbanStore } from "@/store/kanban-store";
@@ -34,8 +41,13 @@ export function TaskCard({ task }: TaskCardProps) {
 
   return (
     <article
-      draggable={true}
+      draggable={task.status !== "done"}
       onDragStart={(e) => {
+        if (task.status === "done") {
+          e.preventDefault();
+          return;
+        }
+
         e.dataTransfer.setData("text/plain", task.id);
         e.dataTransfer.effectAllowed = "move";
         setIsDragging(true);
