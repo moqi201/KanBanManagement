@@ -11,7 +11,9 @@
   "dependencies": {
     "@hono/vercel": "^1.0.1",
     "@hono/zod-validator": "^0.9.1",
+    "@neondatabase/serverless": "^1.2.2",
     "argon2": "^0.45.2",
+    "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.20",
     "lucide-react": "^1.84.0",

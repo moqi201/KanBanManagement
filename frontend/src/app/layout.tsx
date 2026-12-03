@@ -28,7 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={`${fontSans.variable} ${fontHeading.variable}`}>
+    <html
+      lang="id"
+      suppressHydrationWarning
+      className={`${fontSans.variable} ${fontHeading.variable}`}
+    >
       <body className="min-h-screen bg-background text-foreground antialiased selection:bg-palette-sage/30 selection:text-palette-brown">
         <Providers>{children}</Providers>
       </body>

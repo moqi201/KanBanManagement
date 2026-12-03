@@ -1,5 +1,12 @@
 import { create } from "zustand";
-import { CreateTaskInput, Task, TaskFilters, TaskPriority, TaskStatus, UpdateTaskInput } from "@/types/task";
+import {
+  CreateTaskInput,
+  Task,
+  TaskFilters,
+  TaskPriority,
+  TaskStatus,
+  UpdateTaskInput,
+} from "@/types/task";
 import { taskApi } from "@/services/task-api";
 import { toast } from "@/store/toast-store";
 
@@ -73,7 +80,9 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
           (statusFilter !== "all" ? (statusFilter as TaskStatus) : undefined),
         priority:
           customFilters?.priority ??
-          (priorityFilter !== "all" ? (priorityFilter as TaskPriority) : undefined),
+          (priorityFilter !== "all"
+            ? (priorityFilter as TaskPriority)
+            : undefined),
       };
 
       const tasks = await taskApi.getTasks(activeFilters);
@@ -103,12 +112,25 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   },
 
   updateTask: async (id: string, input: UpdateTaskInput) => {
+    const currentTask = get().tasks.find((t) => t.id === id);
+    if (
+      currentTask?.status === "done" &&
+      input.status &&
+      input.status !== "done"
+    ) {
+      toast.error(
+        "Tugas yang sudah selesai tidak dapat diubah statusnya lagi.",
+      );
+      return false;
+    }
+
     set({ isSubmitting: true, error: null });
     try {
       const updated = await taskApi.updateTask(id, input);
       set((state) => ({
         tasks: state.tasks.map((t) => (t.id === id ? updated : t)),
-        selectedTask: state.selectedTask?.id === id ? updated : state.selectedTask,
+        selectedTask:
+          state.selectedTask?.id === id ? updated : state.selectedTask,
         isSubmitting: false,
       }));
       toast.success("Perubahan tugas berhasil disimpan");
@@ -150,9 +172,16 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       return true;
     }
 
+    if (currentTask.status === "done") {
+      toast.error("Tugas yang sudah selesai tidak dapat dipindahkan lagi.");
+      return false;
+    }
+
     const previousTasks = get().tasks;
     set((state) => ({
-      tasks: state.tasks.map((t) => (t.id === id ? { ...t, status: newStatus } : t)),
+      tasks: state.tasks.map((t) =>
+        t.id === id ? { ...t, status: newStatus } : t,
+      ),
     }));
 
     try {
@@ -190,15 +219,26 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   },
 
   resetFilters: () => {
-    set({ search: "", statusFilter: "all", priorityFilter: "all", onlyMyTasks: false });
-    get().fetchTasks({ search: undefined, status: undefined, priority: undefined });
+    set({
+      search: "",
+      statusFilter: "all",
+      priorityFilter: "all",
+      onlyMyTasks: false,
+    });
+    get().fetchTasks({
+      search: undefined,
+      status: undefined,
+      priority: undefined,
+    });
   },
 
   setSelectedTask: (task: Task | null) => set({ selectedTask: task }),
   openCreate: () => set({ isCreateOpen: true, error: null }),
   closeCreate: () => set({ isCreateOpen: false }),
-  openDetail: (task: Task) => set({ selectedTask: task, isDetailOpen: true, error: null }),
+  openDetail: (task: Task) =>
+    set({ selectedTask: task, isDetailOpen: true, error: null }),
   closeDetail: () => set({ isDetailOpen: false }),
-  openDeleteConfirm: (task: Task) => set({ selectedTask: task, isDeleteConfirmOpen: true }),
+  openDeleteConfirm: (task: Task) =>
+    set({ selectedTask: task, isDeleteConfirmOpen: true }),
   closeDeleteConfirm: () => set({ isDeleteConfirmOpen: false }),
 }));

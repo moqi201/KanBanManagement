@@ -24,6 +24,7 @@ import { TaskDetailDialog } from "@/components/task/task-detail-dialog";
 import { DeleteTaskDialog } from "@/components/task/delete-task-dialog";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { AppFooter } from "@/components/layout/app-footer";
+import { PlatformAdminView } from "@/components/divisions/platform-admin-view";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -32,6 +33,8 @@ export default function DashboardPage() {
     useKanbanStore();
   const [currentDate, setCurrentDate] = useState("");
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+
+  const isPlatformAdmin = user?.role === "platform_admin";
 
   useEffect(() => {
     setCurrentDate(
@@ -51,10 +54,10 @@ export default function DashboardPage() {
   }, [isCheckingSession, isAuthenticated, router]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && user && user.role !== "platform_admin") {
       fetchTasks();
     }
-  }, [isAuthenticated, fetchTasks]);
+  }, [isAuthenticated, user, fetchTasks]);
 
   const handleLogout = async () => {
     await logout();
@@ -109,18 +112,20 @@ export default function DashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-lg font-bold uppercase tracking-wide text-palette-brown">
-                  Kanban Board
+                  {isPlatformAdmin ? "Platform Console" : "Kanban Board"}
                 </h1>
-                <Badge
-                  variant={
-                    user.division_id === "div-marketing" ? "marketing" : "it"
-                  }
-                >
-                  {user.division_name || user.division_id}
-                </Badge>
+                {!isPlatformAdmin && (
+                  <Badge
+                    variant={
+                      user.division_id === "div-marketing" ? "marketing" : "it"
+                    }
+                  >
+                    {user.division_name || user.division_id}
+                  </Badge>
+                )}
               </div>
               <p className="text-xs text-muted-foreground capitalize font-sans">
-                {user.role} Divisi
+                {isPlatformAdmin ? "Platform Admin" : `${user.role} Divisi`}
               </p>
             </div>
           </div>
@@ -131,14 +136,18 @@ export default function DashboardPage() {
               <Calendar className="h-3.5 w-3.5 text-palette-brown" />
               <time className="font-medium">{currentDate}</time>
             </div>
-            <span className="text-border">•</span>
-            <div className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-palette-olive" />
-              <span className="font-heading font-bold uppercase tracking-wider text-palette-olive">
-                {inProgressTasks.length}
-              </span>
-              <span>Tugas Berjalan</span>
-            </div>
+            {!isPlatformAdmin && (
+              <>
+                <span className="text-border">•</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-palette-olive" />
+                  <span className="font-heading font-bold uppercase tracking-wider text-palette-olive">
+                    {inProgressTasks.length}
+                  </span>
+                  <span>Tugas Berjalan</span>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Right User Profile Pill & Actions (Desktop >= 850px) */}
@@ -175,7 +184,9 @@ export default function DashboardPage() {
                   {user.name}
                 </p>
                 <p className="text-[10px] text-muted-foreground capitalize leading-tight font-sans">
-                  {user.role} • {user.division_name || user.division_id}
+                  {isPlatformAdmin
+                    ? "Platform Admin"
+                    : `${user.role} • ${user.division_name || user.division_id}`}
                 </p>
               </div>
             </div>
@@ -213,100 +224,116 @@ export default function DashboardPage() {
 
       {/* Main Workspace */}
       <main className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
-        {/* Workspace Title & Actions */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-bold uppercase tracking-wider text-palette-brown">
-              Papan Kerja {user.division_name || user.division_id}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Kelola tugas, delegasikan pekerjaan, dan perbarui progres divisi
-              secara langsung.
-            </p>
-          </div>
+        {isPlatformAdmin ? (
+          <PlatformAdminView />
+        ) : (
+          <>
+            {/* Workspace Title & Actions */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-2xl font-bold uppercase tracking-wider text-palette-brown">
+                  Papan Kerja {user.division_name || user.division_id}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Kelola tugas, delegasikan pekerjaan, dan perbarui progres divisi
+                  secara langsung.
+                </p>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {user.role !== "platform_admin" && (
-              <Button
-                asChild
-                variant="outline"
-                className="gap-2 font-heading uppercase text-xs tracking-wider"
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {user.role !== "platform_admin" && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="gap-2 font-heading uppercase text-xs tracking-wider"
+                  >
+                    <Link href="/discussions">
+                      <MessageSquare className="h-4 w-4" />
+                      Ruang Diskusi
+                    </Link>
+                  </Button>
+                )}
+
+                <Button
+                  onClick={openCreate}
+                  className="gap-2 font-heading uppercase text-xs tracking-wider"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah Tugas
+                </Button>
+              </div>
+            </div>
+
+            {/* Metric Statistics */}
+            <KanbanStats tasks={displayTasks} />
+
+            {/* Filter & Search Bar */}
+            <KanbanFilterBar />
+
+            {/* Error Alert */}
+            {error && (
+              <div
+                role="alert"
+                className="flex items-center gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive"
               >
-                <Link href="/discussions">
-                  <MessageSquare className="h-4 w-4" />
-                  Ruang Diskusi
-                </Link>
-              </Button>
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
             )}
 
-            <Button
-              onClick={openCreate}
-              className="gap-2 font-heading uppercase text-xs tracking-wider"
-            >
-              <Plus className="h-4 w-4" />
-              Tambah Tugas
-            </Button>
-          </div>
-        </div>
-
-        {/* Metric Statistics */}
-        <KanbanStats tasks={displayTasks} />
-
-        {/* Filter & Search Bar */}
-        <KanbanFilterBar />
-
-        {/* Error Alert */}
-        {error && (
-          <div
-            role="alert"
-            className="flex items-center gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* 3 Columns Kanban Board */}
-        {isLoading && tasks.length === 0 ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {[1, 2, 3].map((col) => (
-              <div
-                key={col}
-                className="h-[400px] rounded-xl border border-border bg-palette-cream/20 animate-pulse p-4"
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 items-start">
-            <KanbanColumn
-              status="todo"
-              title="To Do"
-              tasks={todoTasks}
-              count={todoTasks.length}
-            />
-            <KanbanColumn
-              status="in_progress"
-              title="In Progress"
-              tasks={inProgressTasks}
-              count={inProgressTasks.length}
-            />
-            <KanbanColumn
-              status="done"
-              title="Done"
-              tasks={doneTasks}
-              count={doneTasks.length}
-            />
-          </div>
+            {/* 3 Columns Kanban Board */}
+            {isLoading && tasks.length === 0 ? (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                {[1, 2, 3].map((col) => (
+                  <div
+                    key={col}
+                    className="h-[400px] rounded-xl border border-border bg-palette-cream/20 animate-pulse p-4"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 items-start">
+                <KanbanColumn
+                  status="todo"
+                  title="To Do"
+                  tasks={todoTasks}
+                  count={todoTasks.length}
+                />
+                <KanbanColumn
+                  status="in_progress"
+                  title="In Progress"
+                  tasks={inProgressTasks}
+                  count={inProgressTasks.length}
+                />
+                <KanbanColumn
+                  status="done"
+                  title="Done"
+                  tasks={doneTasks}
+                  count={doneTasks.length}
+                />
+              </div>
+            )}
+          </>
         )}
       </main>
 
       {/* Micro-Footer Status Bar */}
-      <AppFooter divisionName={user.division_name || user.division_id} />
+      <AppFooter
+        divisionName={
+          isPlatformAdmin
+            ? "Platform Organization"
+            : user.division_name || user.division_id
+        }
+      />
 
-      {/* CRUD Modals */}
-      <CreateTaskDialog />
-      <TaskDetailDialog />
-      <DeleteTaskDialog />
+      {/* CRUD Modals (Hanya untuk Division Admin & Member) */}
+      {!isPlatformAdmin && (
+        <>
+          <CreateTaskDialog />
+          <TaskDetailDialog />
+          <DeleteTaskDialog />
+        </>
+      )}
 
       {/* Mobile Slide-over Drawer (< 850px) */}
       <MobileNavDrawer
