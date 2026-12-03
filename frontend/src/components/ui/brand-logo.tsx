@@ -11,7 +11,7 @@ export function BrandLogo({ size = 44, className }: BrandLogoProps) {
   return (
     <div
       className={cn(
-        "relative shrink-0 overflow-hidden rounded-lg border border-border bg-card shadow-sm flex items-center justify-center",
+        "relative shrink-0 overflow-hidden rounded-lg border border-palette-brown/20 bg-palette-cream shadow-sm flex items-center justify-center",
         className
       )}
       style={{ width: size, height: size }}
