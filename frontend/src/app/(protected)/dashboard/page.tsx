@@ -254,6 +254,19 @@ export default function DashboardPage() {
                   </Button>
                 )}
 
+                {user?.role !== "platform_admin" && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="gap-2 font-heading uppercase text-xs tracking-wider"
+                  >
+                    <Link href="/calendar">
+                      <Calendar className="h-4 w-4" />
+                      Kalender
+                    </Link>
+                  </Button>
+                )}
+
                 <Button
                   onClick={openCreate}
                   className="gap-2 font-heading uppercase text-xs tracking-wider"
