@@ -314,3 +314,44 @@ Format respons sukses/error perlu mengikuti kontrak yang disepakati di `BE.md`.
 - [ ] Apakah anggota boleh melihat semua task divisi atau hanya task yang terkait dengannya? (Rancangan awal: semua anggota melihat task divisi, tetapi hak edit dibatasi.)
 - [ ] Apakah due date dan assignee wajib ada atau opsional?
 - [ ] Apakah perlu halaman profil terpisah atau cukup dropdown profil?
+
+---
+
+## 11. Plan Perbaikan Halaman Diskusi (`/discussions`) — Anti-Slop & Sesuai Tema
+
+Rencana perbaikan tampilan dan pengalaman pengguna pada halaman **`/discussions`** (`src/app/(protected)/discussions/page.tsx` dan `src/components/discussion/division-discussion-room.tsx`) agar selaras dengan **Locked Design System (`Gemini.md`)** serta standar **`.agents` (`antislop`, `antislop-ui`, `antislop-human`, `antislop-layoutmobile`, `impeccable`)**.
+
+### 11.1 Kepatuhan Tema & Token Desain (`Gemini.md`)
+- [ ] **Palet Warna Resmi:**
+  - Pastikan seluruh permukaan menggunakan token tema (`bg-background`, `bg-card`, `border-border`), tanpa warna hardcoded arbitrer di luar palet.
+  - **Chestnut Brown (`#6E3511` / `text-palette-brown`):** Seluruh heading (`h1–h3`), nama pengirim pesan, dan border aksen gelap.
+  - **Forest Olive (`#597928` / `bg-palette-olive`):** Tombol aksi utama (*Kirim*), gelembung pesan milik sendiri (`bg-palette-olive text-palette-cream`), dan *focus ring* (`focus-visible:ring-palette-olive`).
+  - **Sage Olive (`#91AC67` / `bg-palette-sage`):** Badge divisi/peran, indikator status aktif/online, dan hover state halus.
+  - **Warm Cream (`#FCECD8` / `bg-palette-cream`):** Latar area daftar pesan dan gelembung pesan anggota lain (`bg-palette-cream/60 text-palette-brown border border-border`).
+- [ ] **Tipografi Resmi:**
+  - `font-heading` (**Oswald**) untuk judul ruang diskusi, label status/divisi, dan tombol aksi.
+  - `font-sans` (**Google Sans / Plus Jakarta Sans**) untuk isi pesan, input teks, timestamp, dan deskripsi.
+
+### 11.2 Anti-Slop UI & Hierarki Visual (`.agents/antislop-ui` & `impeccable`)
+- [ ] **Gelembung Pesan (*Message Bubbles*) yang Jelas & Terstruktur:**
+  - Pisahkan secara visual antara pesan sendiri (rata kanan, `bg-palette-olive text-palette-cream`) dan pesan anggota lain (rata kiri, `bg-palette-cream/60 text-palette-brown`).
+  - Kelompokkan pesan berurutan dari pengirim yang sama dalam rentang waktu berdekatan agar tidak penuh dengan nama/avatar berulang.
+  - Tampilkan inisial avatar atau badge role (`Admin` / `Member`) secara ringkas tanpa dekorasi berlebihan.
+- [ ] **Copywriting Bersih (`.agents/antislop-copywriting`):**
+  - Gunakan bahasa Indonesia yang lugas dan natural pada *empty state* (contoh: *"Belum ada diskusi di divisi ini. Mulai percakapan pertama dengan tim Anda."*) tanpa kalimat klise/AI-slop.
+  - Gunakan label tombol dan placeholder yang spesifik (*"Tulis pesan untuk tim..."*).
+
+### 11.3 Aksesibilitas & Interaksi Manusiawi (`.agents/antislop-human`)
+- [ ] **Kontras & Fokus:** Pastikan rasio kontras teks di atas `palette-cream` dan `palette-olive` memenuhi WCAG AA/AAA, serta seluruh tombol dan input memiliki `focus-visible:ring-2 focus-visible:ring-palette-olive`.
+- [ ] **Keyboard & Screen Reader:**
+  - Dukung kirim pesan dengan `Enter` (dan `Shift+Enter` jika memakai textarea multi-baris).
+  - Tambahkan `aria-live="polite"` pada container daftar pesan agar pembaruan pesan baru ramah pembaca layar.
+- [ ] **State Lengkap (Loading, Empty, Error):**
+  - *Loading:* Skeleton atau indikator memuat yang tenang.
+  - *Error:* Banner error dengan tombol **Coba Lagi** yang memanggil `loadMessages(false)`.
+  - *Smart Auto-Scroll:* Hanya scroll otomatis ke bawah saat pengguna mengirim pesan atau sudah berada di dekat bagian bawah, agar tidak mengganggu saat pengguna sedang membaca pesan lama di atas.
+
+### 11.4 Responsivitas Mobile (`.agents/antislop-layoutmobile`)
+- [ ] **Tinggi Viewport Aman:** Gunakan `h-[calc(100dvh-220px)]` (atau `dvh` agar tidak terpotong *address bar* browser HP) dengan `min-h-[420px]`.
+- [ ] **Target Sentuh Nyaman:** Pastikan tombol *Kirim*, *Refresh*, dan *Kembali* memiliki ukuran minimal `44x44px` (`h-11` / `min-h-[44px]`) di layar mobile.
+- [ ] **Tanpa Overflow Horizontal:** Pastikan teks panjang atau tautan di dalam pesan membungkus rapi (`break-words`).

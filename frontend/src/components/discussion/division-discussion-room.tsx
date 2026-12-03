@@ -21,7 +21,9 @@ export function DivisionDiscussionRoom({
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const shouldAutoScrollRef = useRef(true);
 
   const loadMessages = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -51,13 +53,24 @@ export function DivisionDiscussionRoom({
   }, [loadMessages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (shouldAutoScrollRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages.length]);
+
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    shouldAutoScrollRef.current = distanceFromBottom < 120;
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = content.trim();
     if (!trimmed || isSending) return;
+
+    shouldAutoScrollRef.current = true;
 
     setIsSending(true);
     setErrorMsg(null);
@@ -83,20 +96,20 @@ export function DivisionDiscussionRoom({
     });
   };
 
- return (
-    <div className="flex flex-col rounded-xl border border-border bg-card shadow-sm overflow-hidden h-[calc(100vh-290px)] min-h-[420px]">
+  return (
+    <div className="flex flex-col rounded-xl border border-border bg-card shadow-sm overflow-hidden h-[calc(100dvh-230px)] min-h-[420px]">
       {/* Header Ruang Diskusi */}
-      <div className="flex items-center justify-between border-b border-border bg-palette-cream/35 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-palette-olive text-palette-cream">
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-palette-cream/40 px-4 py-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-palette-olive text-palette-cream">
             <MessageSquare className="h-4 w-4" />
           </div>
-          <div>
-            <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-palette-brown">
+          <div className="min-w-0">
+            <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-palette-brown truncate">
               Ruang Diskusi — {divisionName}
             </h3>
-            <p className="text-[11px] text-muted-foreground">
-              Saluran komunikasi internal khusus anggota aktif divisi
+            <p className="text-[11px] text-muted-foreground font-sans truncate">
+              Saluran koordinasi internal anggota aktif divisi
             </p>
           </div>
         </div>
@@ -106,10 +119,10 @@ export function DivisionDiscussionRoom({
           variant="outline"
           size="sm"
           onClick={() => loadMessages(false)}
-          className="h-8 gap-1.5 text-xs"
+          className="min-h-[44px] sm:min-h-0 sm:h-9 gap-1.5 text-xs font-heading uppercase tracking-wider focus-visible:ring-2 focus-visible:ring-palette-olive shrink-0"
         >
           <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
+          <span>Refresh</span>
         </Button>
       </div>
 
@@ -117,61 +130,88 @@ export function DivisionDiscussionRoom({
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-center gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs text-destructive"
+          className="flex items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs text-destructive font-sans"
         >
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{errorMsg}</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span className="break-words">{errorMsg}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => loadMessages(false)}
+            className="h-7 px-2.5 text-[11px] font-heading uppercase tracking-wider shrink-0"
+          >
+            Coba Lagi
+          </Button>
         </div>
       )}
 
       {/* Area Daftar Pesan */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-background/50">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        aria-live="polite"
+        className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-background/60"
+      >
         {isLoading ? (
-          <p className="text-center text-xs text-muted-foreground py-8">
-            Memuat percakapan divisi...
-          </p>
+          <div className="flex flex-col gap-3 py-4">
+            <div className="h-12 w-2/3 rounded-2xl bg-palette-cream/50 animate-pulse" />
+            <div className="h-12 w-1/2 self-end rounded-2xl bg-palette-olive/15 animate-pulse" />
+            <div className="h-12 w-3/5 rounded-2xl bg-palette-cream/50 animate-pulse" />
+          </div>
         ) : messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center p-6">
             <MessageSquare className="h-8 w-8 text-muted-foreground/60 mb-2" />
-            <p className="text-sm font-medium text-palette-brown">
-              Belum ada pesan diskusi
+            <p className="font-heading text-sm font-bold uppercase tracking-wider text-palette-brown">
+              Belum ada diskusi di divisi ini
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Mulai koordinasi dengan mengirimkan pesan pertama untuk tim{" "}
-              {divisionName}.
+            <p className="text-xs text-muted-foreground mt-1 font-sans max-w-xs">
+              Mulai percakapan pertama dengan tim {divisionName}.
             </p>
           </div>
         ) : (
-          messages.map((msg) => {
+          messages.map((msg, idx) => {
             const isMine = msg.senderId === currentUserId;
             const isAdmin =
               msg.senderRole === "division_admin" ||
               msg.senderRole === "admin";
+
+            const prevMsg = idx > 0 ? messages[idx - 1] : null;
+            const isSameSender = prevMsg?.senderId === msg.senderId;
+            const timeDiffMs = prevMsg
+              ? new Date(msg.createdAt).getTime() -
+                new Date(prevMsg.createdAt).getTime()
+              : Infinity;
+            const isGrouped = isSameSender && timeDiffMs >= 0 && timeDiffMs < 5 * 60 * 1000;
 
             return (
               <div
                 key={msg.id}
                 className={`flex flex-col ${
                   isMine ? "items-end" : "items-start"
-                }`}
+                } ${isGrouped ? "mt-0.5" : "mt-2"}`}
               >
-                <div className="mb-1 flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
-                  <span className="font-semibold text-palette-brown">
-                    {isMine ? "Anda" : msg.senderName}
-                  </span>
-                  {isAdmin && (
-                    <span className="rounded bg-palette-olive/15 px-1.5 py-0.2 text-[10px] font-semibold text-palette-olive">
-                      Admin Divisi
+                {!isGrouped && (
+                  <div className="mb-1 flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground font-sans">
+                    <span className="font-semibold text-palette-brown">
+                      {isMine ? "Anda" : msg.senderName}
                     </span>
-                  )}
-                  <span>• {formatTime(msg.createdAt)}</span>
-                </div>
+                    {isAdmin && (
+                      <span className="rounded bg-palette-sage/25 px-1.5 py-0.5 text-[10px] font-heading font-semibold uppercase tracking-wider text-palette-brown">
+                        Admin
+                      </span>
+                    )}
+                    <span>• {formatTime(msg.createdAt)}</span>
+                  </div>
+                )}
 
                 <div
-                  className={`max-w-[80%] sm:max-w-[70%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words shadow-xs ${
+                  className={`max-w-[82%] sm:max-w-[70%] rounded-2xl px-3.5 py-2.5 text-sm font-sans whitespace-pre-wrap break-words shadow-xs ${
                     isMine
                       ? "rounded-tr-sm bg-palette-olive text-palette-cream"
-                      : "rounded-tl-sm border border-border bg-card text-foreground"
+                      : "rounded-tl-sm border border-border bg-palette-cream/60 text-palette-brown"
                   }`}
                 >
                   {msg.content}
@@ -191,18 +231,19 @@ export function DivisionDiscussionRoom({
         <Input
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder={`Tulis pesan untuk divisi ${divisionName}...`}
+          placeholder="Tulis pesan untuk tim..."
           maxLength={2000}
           disabled={isSending}
-          className="flex-1"
+          aria-label="Tulis pesan diskusi"
+          className="flex-1 min-h-[44px] sm:min-h-0 font-sans focus-visible:ring-2 focus-visible:ring-palette-olive"
         />
         <Button
           type="submit"
           disabled={isSending || !content.trim()}
-          className="gap-1.5 font-heading uppercase text-xs tracking-wider shrink-0"
+          className="min-h-[44px] sm:min-h-0 sm:h-10 gap-1.5 font-heading uppercase text-xs tracking-wider shrink-0 focus-visible:ring-2 focus-visible:ring-palette-olive"
         >
           <Send className="h-3.5 w-3.5" />
-          {isSending ? "Mengirim..." : "Kirim"}
+          <span>{isSending ? "Mengirim..." : "Kirim"}</span>
         </Button>
       </form>
     </div>

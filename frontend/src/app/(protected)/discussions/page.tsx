@@ -22,7 +22,7 @@ export default function DiscussionsPage() {
         day: "numeric",
         month: "short",
         year: "numeric",
-      })
+      }),
     );
   }, []);
 
@@ -110,19 +110,6 @@ export default function DiscussionsPage() {
 
             {/* Right User Profile Pill & Actions */}
             <div className="flex items-center gap-2.5">
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="gap-1.5 text-xs font-heading uppercase tracking-wider"
-              >
-                <Link href="/dashboard">
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Papan Kerja</span>
-                  <span className="sm:hidden">Kembali</span>
-                </Link>
-              </Button>
-
               {/* Avatar Pill */}
               <div className="hidden md:flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pl-1.5 pr-3.5 shadow-sm">
                 <div className="relative">
@@ -130,7 +117,7 @@ export default function DiscussionsPage() {
                     {initials}
                   </div>
                   <span
-                    className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-600"
+                    className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-palette-sage"
                     title="Status: Aktif / Online"
                     aria-label="Status: Aktif / Online"
                   />
@@ -171,7 +158,8 @@ export default function DiscussionsPage() {
                 Ruang Diskusi {divisionLabel}
               </h2>
               <p className="text-sm text-muted-foreground">
-                Koordinasi internal, diskusikan progres tugas, dan bagikan pembaruan dengan anggota divisi.
+                Koordinasi internal, diskusikan progres tugas, dan bagikan
+                pembaruan dengan anggota divisi.
               </p>
             </div>
 
