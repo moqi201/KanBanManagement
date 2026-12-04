@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail } from "lucide-react";
 import { loginSchema, type LoginFormValues } from "@/lib/validation/auth-schema";
 import { useAuthStore } from "@/store/auth-store";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,6 +60,9 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
+          <div className="flex justify-center pb-1">
+            <BrandLogo size={72} className="rounded-xl" />
+          </div>
           <div className="inline-flex items-center gap-2 rounded-md bg-palette-olive/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-palette-olive">
             Divisional Task System
           </div>

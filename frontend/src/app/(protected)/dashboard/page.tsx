@@ -3,7 +3,15 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, Calendar, LogOut, Menu, Plus, Users } from "lucide-react";
+import {
+  AlertCircle,
+  Calendar,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Plus,
+  Users,
+} from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
 import { useKanbanStore } from "@/store/kanban-store";
 import { Button } from "@/components/ui/button";
@@ -16,12 +24,18 @@ import { TaskDetailDialog } from "@/components/task/task-detail-dialog";
 import { DeleteTaskDialog } from "@/components/task/delete-task-dialog";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { AppFooter } from "@/components/layout/app-footer";
+import { BrandLogo } from "@/components/ui/brand-logo";
+import {
+  PageSessionSkeleton,
+  KanbanBoardSkeleton,
+} from "@/components/ui/skeleton";
 import { PlatformAdminView } from "@/components/divisions/platform-admin-view";
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user, isAuthenticated, isCheckingSession, logout } = useAuthStore();
-  const { tasks, isLoading, error, fetchTasks, openCreate, onlyMyTasks } = useKanbanStore();
+  const { tasks, isLoading, error, fetchTasks, openCreate, onlyMyTasks } =
+    useKanbanStore();
   const [currentDate, setCurrentDate] = useState("");
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
@@ -56,11 +70,7 @@ export default function DashboardPage() {
   };
 
   if (isCheckingSession) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground font-sans">
-        Memeriksa sesi login...
-      </div>
-    );
+    return <PageSessionSkeleton />;
   }
 
   if (!user) {
@@ -97,9 +107,7 @@ export default function DashboardPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           {/* Left Brand & Division Info */}
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-palette-olive text-palette-cream font-heading font-bold text-sm shadow-sm">
-              KM
-            </div>
+            <BrandLogo size={44} />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-lg font-bold uppercase tracking-wide text-palette-brown">
@@ -231,13 +239,41 @@ export default function DashboardPage() {
                 </p>
               </div>
 
-              <Button
-                onClick={openCreate}
-                className="gap-2 font-heading uppercase text-xs tracking-wider shrink-0"
-              >
-                <Plus className="h-4 w-4" />
-                Tambah Tugas
-              </Button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {user.role !== "platform_admin" && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="gap-2 font-heading uppercase text-xs tracking-wider"
+                  >
+                    <Link href="/discussions">
+                      <MessageSquare className="h-4 w-4" />
+                      Ruang Diskusi
+                    </Link>
+                  </Button>
+                )}
+
+                {user?.role !== "platform_admin" && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="gap-2 font-heading uppercase text-xs tracking-wider"
+                  >
+                    <Link href="/calendar">
+                      <Calendar className="h-4 w-4" />
+                      Kalender
+                    </Link>
+                  </Button>
+                )}
+
+                <Button
+                  onClick={openCreate}
+                  className="gap-2 font-heading uppercase text-xs tracking-wider"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah Tugas
+                </Button>
+              </div>
             </div>
 
             {/* Metric Statistics */}
@@ -259,14 +295,7 @@ export default function DashboardPage() {
 
             {/* 3 Columns Kanban Board */}
             {isLoading && tasks.length === 0 ? (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                {[1, 2, 3].map((col) => (
-                  <div
-                    key={col}
-                    className="h-[400px] rounded-xl border border-border bg-palette-cream/20 animate-pulse p-4"
-                  />
-                ))}
-              </div>
+              <KanbanBoardSkeleton />
             ) : (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 items-start">
                 <KanbanColumn

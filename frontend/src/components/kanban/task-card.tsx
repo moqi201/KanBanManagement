@@ -179,7 +179,7 @@ export function TaskCard({ task }: TaskCardProps) {
             </>
           )}
 
-          {task.status === "done" && (
+          {/* {task.status === "done" && (
             <button
               type="button"
               draggable={false}
@@ -192,7 +192,7 @@ export function TaskCard({ task }: TaskCardProps) {
               <ArrowLeft className="h-3 w-3" />
               <span>Kembalikan ke Progress</span>
             </button>
-          )}
+          )} */}
         </div>
       </div>
     </article>

@@ -189,6 +189,22 @@ export const taskApi = {
     return mapTaskFromBackend(rawData, memberNameMap);
   },
 
+  async getTasksByDateRange(from: string, to: string): Promise<Task[]> {
+    const query = new URLSearchParams({ from, to });
+    const rawData = await apiFetch<unknown>(`/api/tasks?${query.toString()}`);
+    const list = extractList<unknown>(rawData, ["tasks", "items", "rows", "list"]);
+    return list.map((item) => mapTaskFromBackend(item));
+  },
+
+  async rescheduleTask(id: string, dueDate: string | null): Promise<Task> {
+    const rawData = await apiFetch<unknown>(`/api/tasks/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ dueDate }),
+    });
+    const obj = (rawData || {}) as Record<string, unknown>;
+    return mapTaskFromBackend(obj.task || obj);
+  },
+
   async deleteTask(id: string): Promise<void> {
     await apiFetch<null>(`/api/tasks/${id}`, {
       method: "DELETE",
