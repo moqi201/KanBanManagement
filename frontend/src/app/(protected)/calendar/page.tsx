@@ -83,7 +83,7 @@ export default function CalendarPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="font-heading text-lg font-bold uppercase tracking-wide text-palette-brown">
-                    Kalender Tugas
+                    Kanban Board
                   </h1>
                   <Badge
                     variant={
@@ -106,24 +106,11 @@ export default function CalendarPage() {
               </div>
               <span className="text-border">•</span>
               <span className="font-heading font-bold uppercase tracking-wider text-palette-olive">
-                Jadwal Divisi
+                Kalender Tugas
               </span>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="gap-1.5 text-xs font-heading uppercase tracking-wider"
-              >
-                <Link href="/dashboard">
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Papan Kerja</span>
-                  <span className="sm:hidden">Kembali</span>
-                </Link>
-              </Button>
-
               <div className="hidden md:flex items-center gap-2.5 rounded-full border border-border bg-card py-1 pl-1.5 pr-3.5 shadow-sm">
                 <div className="relative">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-palette-olive text-palette-cream text-xs font-bold font-heading uppercase">
@@ -148,20 +135,43 @@ export default function CalendarPage() {
 
               <Button
                 variant="ghost"
-                size="icon"
+                size="sm"
                 onClick={handleLogout}
                 title="Keluar"
                 aria-label="Keluar"
-                className="text-muted-foreground hover:text-destructive"
+                className="gap-1.5 text-xs text-muted-foreground hover:text-destructive font-sans"
               >
                 <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">Keluar</span>
               </Button>
             </div>
           </div>
         </header>
 
         {/* Main Content */}
-        <main className="mx-auto max-w-7xl p-4 sm:p-6">
+        <main className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 className="font-heading text-2xl font-bold uppercase tracking-wide text-palette-brown">
+                Kalender Tugas {divisionLabel}
+              </h2>
+              <p className="text-sm text-muted-foreground font-sans mt-0.5">
+                Pantau tenggat waktu dan jadwalkan ulang tugas divisi dengan seret dan lepas.
+              </p>
+            </div>
+
+            <Button
+              asChild
+              variant="outline"
+              className="gap-2 font-heading uppercase text-xs tracking-wider self-start sm:self-auto"
+            >
+              <Link href="/dashboard">
+                <ArrowLeft className="h-4 w-4" />
+                Kembali ke Papan Kerja
+              </Link>
+            </Button>
+          </div>
+
           <CalendarView />
         </main>
       </div>
