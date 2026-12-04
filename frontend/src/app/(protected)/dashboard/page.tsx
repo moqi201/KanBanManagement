@@ -25,6 +25,7 @@ import { DeleteTaskDialog } from "@/components/task/delete-task-dialog";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { AppFooter } from "@/components/layout/app-footer";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { useDiscussionNotifications } from "@/hooks/use-discussion-notifications";
 import {
   PageSessionSkeleton,
   KanbanBoardSkeleton,
@@ -40,6 +41,12 @@ export default function DashboardPage() {
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   const isPlatformAdmin = user?.role === "platform_admin";
+  const { unreadCount } = useDiscussionNotifications({
+    userId: user?.id,
+    userName: user?.name,
+    divisionId: user?.division_id,
+    enabled: isAuthenticated && !isPlatformAdmin,
+  });
 
   useEffect(() => {
     setCurrentDate(
@@ -248,7 +255,12 @@ export default function DashboardPage() {
                   >
                     <Link href="/discussions">
                       <MessageSquare className="h-4 w-4" />
-                      Ruang Diskusi
+                      <span>Ruang Diskusi</span>
+                      {unreadCount > 0 && (
+                        <span className="ml-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-palette-olive px-1.5 text-[10px] font-bold text-palette-cream">
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                      )}
                     </Link>
                   </Button>
                 )}
