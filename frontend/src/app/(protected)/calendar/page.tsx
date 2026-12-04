@@ -156,7 +156,7 @@ export default function CalendarPage() {
                 Kalender Tugas {divisionLabel}
               </h2>
               <p className="text-sm text-muted-foreground font-sans mt-0.5">
-                Pantau tenggat waktu dan jadwalkan ulang tugas divisi dengan seret dan lepas.
+                Pantau progres dan tenggat waktu tugas divisi Anda.
               </p>
             </div>
 
