@@ -211,3 +211,44 @@ export const taskApi = {
     });
   },
 };
+
+export const taskChecklistApi = {
+  async addItem(
+    taskId: string,
+    payload: { title: string; assigneeId?: string | null }
+  ): Promise<Task> {
+    const rawData = await apiFetch<unknown>(`/api/tasks/${taskId}/checklists`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const obj = (rawData || {}) as Record<string, unknown>;
+    return mapTaskFromBackend(obj.task || obj);
+  },
+
+  async toggleItem(
+    taskId: string,
+    itemId: string,
+    isCompleted: boolean
+  ): Promise<Task> {
+    const rawData = await apiFetch<unknown>(
+      `/api/tasks/${taskId}/checklists/${itemId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ isCompleted }),
+      }
+    );
+    const obj = (rawData || {}) as Record<string, unknown>;
+    return mapTaskFromBackend(obj.task || obj);
+  },
+
+  async deleteItem(taskId: string, itemId: string): Promise<Task> {
+    const rawData = await apiFetch<unknown>(
+      `/api/tasks/${taskId}/checklists/${itemId}`,
+      {
+        method: "DELETE",
+      }
+    );
+    const obj = (rawData || {}) as Record<string, unknown>;
+    return mapTaskFromBackend(obj.task || obj);
+  },
+};

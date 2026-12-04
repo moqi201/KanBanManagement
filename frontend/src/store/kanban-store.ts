@@ -7,7 +7,7 @@ import {
   TaskStatus,
   UpdateTaskInput,
 } from "@/types/task";
-import { taskApi } from "@/services/task-api";
+import { taskApi, taskChecklistApi } from "@/services/task-api";
 import { toast } from "@/store/toast-store";
 
 interface KanbanState {
@@ -30,6 +30,9 @@ interface KanbanState {
   updateTask: (id: string, input: UpdateTaskInput) => Promise<boolean>;
   deleteTask: (id: string) => Promise<boolean>;
   moveTaskStatus: (id: string, newStatus: TaskStatus) => Promise<boolean>;
+  addChecklistItem: (taskId: string, title: string, assigneeId?: string | null) => Promise<boolean>;
+  toggleChecklistItem: (taskId: string, itemId: string, isCompleted: boolean) => Promise<boolean>;
+  deleteChecklistItem: (taskId: string, itemId: string) => Promise<boolean>;
 
   setSearch: (search: string) => void;
   setStatusFilter: (status: string) => void;
@@ -177,6 +180,16 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       return false;
     }
 
+    if (
+      newStatus === "done" &&
+      currentTask.checklistSummary &&
+      currentTask.checklistSummary.total > 0 &&
+      currentTask.checklistSummary.completed < currentTask.checklistSummary.total
+    ) {
+      toast.error("Selesaikan seluruh checklist terlebih dahulu sebelum memindahkan ke Done.");
+      return false;
+    }
+
     const previousTasks = get().tasks;
     set((state) => ({
       tasks: state.tasks.map((t) =>
@@ -191,6 +204,50 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     } catch {
       set({ tasks: previousTasks, error: "Gagal memindahkan status tugas" });
       toast.error("Gagal memindahkan status tugas");
+      return false;
+    }
+  },
+
+  addChecklistItem: async (taskId: string, title: string, assigneeId?: string | null) => {
+    try {
+      const updated = await taskChecklistApi.addItem(taskId, { title, assigneeId });
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
+        selectedTask: state.selectedTask?.id === taskId ? updated : state.selectedTask,
+      }));
+      toast.success("Item checklist ditambahkan");
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menambah checklist");
+      return false;
+    }
+  },
+
+  toggleChecklistItem: async (taskId: string, itemId: string, isCompleted: boolean) => {
+    try {
+      const updated = await taskChecklistApi.toggleItem(taskId, itemId, isCompleted);
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
+        selectedTask: state.selectedTask?.id === taskId ? updated : state.selectedTask,
+      }));
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal memperbarui checklist");
+      return false;
+    }
+  },
+
+  deleteChecklistItem: async (taskId: string, itemId: string) => {
+    try {
+      const updated = await taskChecklistApi.deleteItem(taskId, itemId);
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
+        selectedTask: state.selectedTask?.id === taskId ? updated : state.selectedTask,
+      }));
+      toast.info("Item checklist dihapus");
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus checklist");
       return false;
     }
   },
