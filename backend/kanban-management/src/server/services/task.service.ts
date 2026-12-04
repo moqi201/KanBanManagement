@@ -18,6 +18,7 @@ import { db } from "../../db";
 import {
   divisions,
   taskAssignees,
+  taskChecklists,
   tasks,
   users,
 } from "../../db/schema";
@@ -26,8 +27,10 @@ import type { AuthenticatedUser } from "../types";
 
 import type {
   CalendarTaskQueryInput,
+  CreateChecklistItemInput,
   CreateTaskInput,
   TaskQueryInput,
+  UpdateChecklistItemInput,
   UpdateTaskInput,
 } from "../validators/task.schema";
 
@@ -43,21 +46,14 @@ export class TaskServiceError extends Error {
 
 function getDivisionId(user: AuthenticatedUser): string {
   if (!user.divisionId) {
-    throw new TaskServiceError(
-      "Akun ini tidak memiliki divisi.",
-      403
-    );
+    throw new TaskServiceError("Akun ini tidak memiliki divisi.", 403);
   }
-
   return user.divisionId;
 }
 
 async function ensureActiveDivision(divisionId: string) {
   const [division] = await db
-    .select({
-      id: divisions.id,
-      isActive: divisions.isActive,
-    })
+    .select({ id: divisions.id, isActive: divisions.isActive })
     .from(divisions)
     .where(eq(divisions.id, divisionId))
     .limit(1);
@@ -70,21 +66,19 @@ async function ensureActiveDivision(divisionId: string) {
   }
 }
 
-async function getTaskAssignees(
-  taskIds: string[],
-  divisionId: string
-) {
-  const result = new Map<string, Array<{
-    id: string;
-    name: string;
-    email: string;
-    role: "platform_admin" | "division_admin" | "member";
-    assignedAt: Date;
-  }>>();
+async function getTaskAssignees(taskIds: string[], divisionId: string) {
+  const result = new Map<
+    string,
+    Array<{
+      id: string;
+      name: string;
+      email: string;
+      role: "platform_admin" | "division_admin" | "member";
+      assignedAt: Date;
+    }>
+  >();
 
-  if (taskIds.length === 0) {
-    return result;
-  }
+  if (taskIds.length === 0) return result;
 
   const rows = await db
     .select({
@@ -96,10 +90,7 @@ async function getTaskAssignees(
       assignedAt: taskAssignees.assignedAt,
     })
     .from(taskAssignees)
-    .innerJoin(
-      users,
-      eq(taskAssignees.userId, users.id)
-    )
+    .innerJoin(users, eq(taskAssignees.userId, users.id))
     .where(
       and(
         eq(taskAssignees.divisionId, divisionId),
@@ -110,7 +101,6 @@ async function getTaskAssignees(
 
   for (const row of rows) {
     const current = result.get(row.taskId) ?? [];
-
     current.push({
       id: row.id,
       name: row.name,
@@ -118,33 +108,98 @@ async function getTaskAssignees(
       role: row.role,
       assignedAt: row.assignedAt,
     });
-
     result.set(row.taskId, current);
   }
 
   return result;
 }
 
-async function getScopedTask(
-  taskId: string,
-  divisionId: string
+async function getTaskChecklistsMap(taskIds: string[], divisionId: string) {
+  const result = new Map<
+    string,
+    Array<{
+      id: string;
+      title: string;
+      isCompleted: boolean;
+      position: number;
+      assigneeId: string | null;
+      assignee: { id: string; name: string } | null;
+      completedAt: Date | null;
+    }>
+  >();
+
+  if (taskIds.length === 0) return result;
+
+  const rows = await db
+    .select({
+      id: taskChecklists.id,
+      taskId: taskChecklists.taskId,
+      title: taskChecklists.title,
+      isCompleted: taskChecklists.isCompleted,
+      position: taskChecklists.position,
+      assigneeId: taskChecklists.assigneeId,
+      assigneeName: users.name,
+      completedAt: taskChecklists.completedAt,
+    })
+    .from(taskChecklists)
+    .leftJoin(users, eq(taskChecklists.assigneeId, users.id))
+    .where(
+      and(
+        eq(taskChecklists.divisionId, divisionId),
+        inArray(taskChecklists.taskId, taskIds)
+      )
+    )
+    .orderBy(asc(taskChecklists.position), asc(taskChecklists.createdAt));
+
+  for (const row of rows) {
+    const current = result.get(row.taskId) ?? [];
+    current.push({
+      id: row.id,
+      title: row.title,
+      isCompleted: row.isCompleted,
+      position: row.position,
+      assigneeId: row.assigneeId,
+      assignee:
+        row.assigneeId && row.assigneeName
+          ? { id: row.assigneeId, name: row.assigneeName }
+          : null,
+      completedAt: row.completedAt,
+    });
+    result.set(row.taskId, current);
+  }
+
+  return result;
+}
+
+function attachTaskRelations<T extends { id: string }>(
+  taskList: T[],
+  assigneeMap: Awaited<ReturnType<typeof getTaskAssignees>>,
+  checklistMap: Awaited<ReturnType<typeof getTaskChecklistsMap>>
 ) {
+  return taskList.map((task) => {
+    const checklists = checklistMap.get(task.id) ?? [];
+    const completed = checklists.filter((c) => c.isCompleted).length;
+    return {
+      ...task,
+      assignees: assigneeMap.get(task.id) ?? [],
+      checklists,
+      checklistSummary: {
+        total: checklists.length,
+        completed,
+      },
+    };
+  });
+}
+
+async function getScopedTask(taskId: string, divisionId: string) {
   const [task] = await db
     .select()
     .from(tasks)
-    .where(
-      and(
-        eq(tasks.id, taskId),
-        eq(tasks.divisionId, divisionId)
-      )
-    )
+    .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)))
     .limit(1);
 
   if (!task) {
-    throw new TaskServiceError(
-      "Task tidak ditemukan.",
-      404
-    );
+    throw new TaskServiceError("Task tidak ditemukan.", 404);
   }
 
   return task;
@@ -155,41 +210,21 @@ export async function getAllTasks(
   filters: TaskQueryInput
 ) {
   const divisionId = getDivisionId(user);
-
   await ensureActiveDivision(divisionId);
 
-  const conditions = [
-    eq(tasks.divisionId, divisionId),
-  ];
+  const conditions = [eq(tasks.divisionId, divisionId)];
 
   if (filters.q) {
-    const escapedQuery = filters.q.replace(
-      /[\\%_]/g,
-      "\\$&"
-    );
-
-    conditions.push(
-      like(tasks.title, `%${escapedQuery}%`)
-    );
+    const escapedQuery = filters.q.replace(/[\\%_]/g, "\\$&");
+    conditions.push(like(tasks.title, `%${escapedQuery}%`));
   }
 
-  if (filters.status) {
-    conditions.push(
-      eq(tasks.status, filters.status)
-    );
-  }
-
-  if (filters.priority) {
-    conditions.push(
-      eq(tasks.priority, filters.priority)
-    );
-  }
+  if (filters.status) conditions.push(eq(tasks.status, filters.status));
+  if (filters.priority) conditions.push(eq(tasks.priority, filters.priority));
 
   if (filters.assigneeId) {
     const assignedTaskIds = db
-      .select({
-        taskId: taskAssignees.taskId,
-      })
+      .select({ taskId: taskAssignees.taskId })
       .from(taskAssignees)
       .where(
         and(
@@ -197,39 +232,24 @@ export async function getAllTasks(
           eq(taskAssignees.divisionId, divisionId)
         )
       );
-
-    conditions.push(
-      inArray(tasks.id, assignedTaskIds)
-    );
+    conditions.push(inArray(tasks.id, assignedTaskIds));
   }
 
   if (filters.unscheduled === "true") {
-    conditions.push(
-      and(isNull(tasks.startDate), isNull(tasks.dueDate))!
-    );
+    conditions.push(and(isNull(tasks.startDate), isNull(tasks.dueDate))!);
   } else {
     const dateConditions = [];
-
-    if (filters.from) {
-      dateConditions.push(gte(tasks.dueDate, filters.from));
-    }
-
-    if (filters.to) {
-      dateConditions.push(lte(tasks.dueDate, filters.to));
-    }
+    if (filters.from) dateConditions.push(gte(tasks.dueDate, filters.from));
+    if (filters.to) dateConditions.push(lte(tasks.dueDate, filters.to));
 
     if (filters.unscheduled === "false") {
-      if (dateConditions.length > 0) {
-        conditions.push(and(...dateConditions)!);
-      } else {
-        conditions.push(
-          or(isNotNull(tasks.startDate), isNotNull(tasks.dueDate))!
-        );
-      }
-    } else if (dateConditions.length > 0) {
       conditions.push(
-        or(and(...dateConditions), isNull(tasks.dueDate))!
+        dateConditions.length > 0
+          ? and(...dateConditions)!
+          : or(isNotNull(tasks.startDate), isNotNull(tasks.dueDate))!
       );
+    } else if (dateConditions.length > 0) {
+      conditions.push(or(and(...dateConditions), isNull(tasks.dueDate))!);
     }
   }
 
@@ -237,20 +257,15 @@ export async function getAllTasks(
     .select()
     .from(tasks)
     .where(and(...conditions))
-    .orderBy(
-      desc(tasks.createdAt),
-      desc(tasks.id)
-    );
+    .orderBy(desc(tasks.createdAt), desc(tasks.id));
 
-  const assigneeMap = await getTaskAssignees(
-    taskRows.map((task) => task.id),
-    divisionId
-  );
+  const taskIds = taskRows.map((t) => t.id);
+  const [assigneeMap, checklistMap] = await Promise.all([
+    getTaskAssignees(taskIds, divisionId),
+    getTaskChecklistsMap(taskIds, divisionId),
+  ]);
 
-  return taskRows.map((task) => ({
-    ...task,
-    assignees: assigneeMap.get(task.id) ?? [],
-  }));
+  return attachTaskRelations(taskRows, assigneeMap, checklistMap);
 }
 
 export async function getCalendarTasks(
@@ -258,18 +273,11 @@ export async function getCalendarTasks(
   query: CalendarTaskQueryInput
 ) {
   const divisionId = getDivisionId(user);
-
   await ensureActiveDivision(divisionId);
 
   const baseConditions = [eq(tasks.divisionId, divisionId)];
-
-  if (query.status) {
-    baseConditions.push(eq(tasks.status, query.status));
-  }
-
-  if (query.priority) {
-    baseConditions.push(eq(tasks.priority, query.priority));
-  }
+  if (query.status) baseConditions.push(eq(tasks.status, query.status));
+  if (query.priority) baseConditions.push(eq(tasks.priority, query.priority));
 
   if (query.assigneeId) {
     const assignedTaskIds = db
@@ -281,11 +289,9 @@ export async function getCalendarTasks(
           eq(taskAssignees.divisionId, divisionId)
         )
       );
-
     baseConditions.push(inArray(tasks.id, assignedTaskIds));
   }
 
-  // 1. Tugas terjadwal yang beririsan dengan rentang [from, to]
   const scheduledRows = await db
     .select()
     .from(tasks)
@@ -293,21 +299,18 @@ export async function getCalendarTasks(
       and(
         ...baseConditions,
         or(
-          // Rentang multi-hari: mulai <= to DAN selesai >= from
           and(
             isNotNull(tasks.startDate),
             isNotNull(tasks.dueDate),
             lte(tasks.startDate, query.to),
             gte(tasks.dueDate, query.from)
           ),
-          // Hanya dueDate di dalam rentang kalender
           and(
             isNull(tasks.startDate),
             isNotNull(tasks.dueDate),
             gte(tasks.dueDate, query.from),
             lte(tasks.dueDate, query.to)
           ),
-          // Hanya startDate di dalam rentang kalender
           and(
             isNotNull(tasks.startDate),
             isNull(tasks.dueDate),
@@ -319,16 +322,11 @@ export async function getCalendarTasks(
     )
     .orderBy(asc(tasks.startDate), asc(tasks.dueDate), desc(tasks.createdAt));
 
-  // 2. Tugas tanpa tanggal sama sekali untuk panel "Laci tugas"
   const unscheduledRows = await db
     .select()
     .from(tasks)
     .where(
-      and(
-        ...baseConditions,
-        isNull(tasks.startDate),
-        isNull(tasks.dueDate)
-      )
+      and(...baseConditions, isNull(tasks.startDate), isNull(tasks.dueDate))
     )
     .orderBy(desc(tasks.createdAt), desc(tasks.id));
 
@@ -336,43 +334,36 @@ export async function getCalendarTasks(
     ...scheduledRows.map((t) => t.id),
     ...unscheduledRows.map((t) => t.id),
   ];
-
-  const assigneeMap = await getTaskAssignees(allTaskIds, divisionId);
+  const [assigneeMap, checklistMap] = await Promise.all([
+    getTaskAssignees(allTaskIds, divisionId),
+    getTaskChecklistsMap(allTaskIds, divisionId),
+  ]);
 
   return {
-    scheduledTasks: scheduledRows.map((task) => ({
-      ...task,
-      assignees: assigneeMap.get(task.id) ?? [],
-    })),
-    unscheduledTasks: unscheduledRows.map((task) => ({
-      ...task,
-      assignees: assigneeMap.get(task.id) ?? [],
-    })),
+    scheduledTasks: attachTaskRelations(
+      scheduledRows,
+      assigneeMap,
+      checklistMap
+    ),
+    unscheduledTasks: attachTaskRelations(
+      unscheduledRows,
+      assigneeMap,
+      checklistMap
+    ),
   };
 }
 
-export async function getTaskById(
-  user: AuthenticatedUser,
-  taskId: string
-) {
+export async function getTaskById(user: AuthenticatedUser, taskId: string) {
   const divisionId = getDivisionId(user);
-
   await ensureActiveDivision(divisionId);
 
-  const task = await getScopedTask(
-    taskId,
-    divisionId
-  );
+  const task = await getScopedTask(taskId, divisionId);
+  const [assigneeMap, checklistMap] = await Promise.all([
+    getTaskAssignees([taskId], divisionId),
+    getTaskChecklistsMap([taskId], divisionId),
+  ]);
 
-  const assigneeMap = await getTaskAssignees(
-    [taskId],
-    divisionId
-  );
-
-  return {
-    ...task,
-    assignees: assigneeMap.get(taskId) ?? [],
-  };
+  return attachTaskRelations([task], assigneeMap, checklistMap)[0];
 }
 
 export async function createTask(
@@ -380,33 +371,49 @@ export async function createTask(
   input: CreateTaskInput
 ) {
   const divisionId = getDivisionId(user);
-
   await ensureActiveDivision(divisionId);
 
   const id = randomUUID();
-  const assigneeIds = input.assigneeIds ?? [];
+  const checklists = input.checklists ?? [];
+
+  // Gabungkan assigneeIds manual + assigneeId dari tiap item checklist
+  const checklistAssigneeIds = checklists
+    .map((c) => c.assigneeId)
+    .filter((uid): uid is string => Boolean(uid));
+  const mergedAssigneeIds = Array.from(
+    new Set([...(input.assigneeIds ?? []), ...checklistAssigneeIds])
+  );
 
   await db.transaction(async (tx) => {
-    if (assigneeIds.length > 0) {
+    if (mergedAssigneeIds.length > 0) {
       const activeUsers = await tx
-        .select({
-          id: users.id,
-        })
+        .select({ id: users.id })
         .from(users)
         .where(
           and(
             eq(users.divisionId, divisionId),
             eq(users.isActive, true),
-            inArray(users.id, assigneeIds)
+            inArray(users.id, mergedAssigneeIds)
           )
         );
 
-      if (activeUsers.length !== assigneeIds.length) {
+      if (activeUsers.length !== mergedAssigneeIds.length) {
         throw new TaskServiceError(
-          "Semua assignee harus merupakan user aktif dari divisi yang sama.",
+          "Semua anggota kolaborasi harus user aktif dari divisi yang sama.",
           400
         );
       }
+    }
+
+    // Jika ada checklist yang belum terceklis, status awal tidak boleh langsung "done"
+    if (
+      input.status === "done" &&
+      checklists.some((item) => !item.isCompleted)
+    ) {
+      throw new TaskServiceError(
+        "Semua bagian tugas kolaborasi harus diceklis sebelum tugas diselesaikan.",
+        400
+      );
     }
 
     await tx.insert(tasks).values({
@@ -421,12 +428,28 @@ export async function createTask(
       dueDate: input.dueDate ?? null,
     });
 
-    if (assigneeIds.length > 0) {
+    if (mergedAssigneeIds.length > 0) {
       await tx.insert(taskAssignees).values(
-        assigneeIds.map((userId) => ({
+        mergedAssigneeIds.map((userId) => ({
           taskId: id,
           userId,
           divisionId,
+        }))
+      );
+    }
+
+    if (checklists.length > 0) {
+      await tx.insert(taskChecklists).values(
+        checklists.map((item, idx) => ({
+          id: randomUUID(),
+          taskId: id,
+          divisionId,
+          assigneeId: item.assigneeId ?? null,
+          title: item.title,
+          isCompleted: item.isCompleted ?? false,
+          position: idx,
+          completedBy: item.isCompleted ? user.id : null,
+          completedAt: item.isCompleted ? new Date() : null,
         }))
       );
     }
@@ -441,26 +464,17 @@ export async function updateTask(
   input: UpdateTaskInput
 ) {
   const divisionId = getDivisionId(user);
-
   await ensureActiveDivision(divisionId);
 
   await db.transaction(async (tx) => {
     const [task] = await tx
       .select()
       .from(tasks)
-      .where(
-        and(
-          eq(tasks.id, taskId),
-          eq(tasks.divisionId, divisionId)
-        )
-      )
+      .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)))
       .limit(1);
 
     if (!task) {
-      throw new TaskServiceError(
-        "Task tidak ditemukan.",
-        404
-      );
+      throw new TaskServiceError("Task tidak ditemukan.", 404);
     }
 
     const nextStartDate =
@@ -475,14 +489,9 @@ export async function updateTask(
       );
     }
 
-    if (
-      user.role === "member" &&
-      task.createdBy !== user.id
-    ) {
+    if (user.role === "member" && task.createdBy !== user.id) {
       const [assignment] = await tx
-        .select({
-          taskId: taskAssignees.taskId,
-        })
+        .select({ taskId: taskAssignees.taskId })
         .from(taskAssignees)
         .where(
           and(
@@ -501,6 +510,37 @@ export async function updateTask(
       }
     }
 
+    // Validasi: jika status diubah ke "done", pastikan semua checklist sudah terceklis
+    if (input.status === "done") {
+      if (input.checklists !== undefined) {
+        if (input.checklists.some((c) => !c.isCompleted)) {
+          throw new TaskServiceError(
+            "Semua bagian tugas kolaborasi harus diceklis sebelum tugas diselesaikan.",
+            400
+          );
+        }
+      } else {
+        const uncompleted = await tx
+          .select({ id: taskChecklists.id })
+          .from(taskChecklists)
+          .where(
+            and(
+              eq(taskChecklists.taskId, taskId),
+              eq(taskChecklists.divisionId, divisionId),
+              eq(taskChecklists.isCompleted, false)
+            )
+          )
+          .limit(1);
+
+        if (uncompleted.length > 0) {
+          throw new TaskServiceError(
+            "Semua bagian tugas kolaborasi harus diceklis sebelum tugas diselesaikan.",
+            400
+          );
+        }
+      }
+    }
+
     const updates: {
       title?: string;
       description?: string | null;
@@ -513,58 +553,83 @@ export async function updateTask(
       updatedAt: new Date(),
     };
 
-    if (input.title !== undefined) {
-      updates.title = input.title;
-    }
-
-    if (input.description !== undefined) {
-      updates.description = input.description;
-    }
-
-    if (input.startDate !== undefined) {
-      updates.startDate = input.startDate;
-    }
-
-    if (input.status !== undefined) {
-      updates.status = input.status;
-    }
-
-    if (input.priority !== undefined) {
-      updates.priority = input.priority;
-    }
-
-    if (input.dueDate !== undefined) {
-      updates.dueDate = input.dueDate;
-    }
+    if (input.title !== undefined) updates.title = input.title;
+    if (input.description !== undefined) updates.description = input.description;
+    if (input.startDate !== undefined) updates.startDate = input.startDate;
+    if (input.status !== undefined) updates.status = input.status;
+    if (input.priority !== undefined) updates.priority = input.priority;
+    if (input.dueDate !== undefined) updates.dueDate = input.dueDate;
 
     await tx
       .update(tasks)
       .set(updates)
-      .where(
-        and(
-          eq(tasks.id, taskId),
-          eq(tasks.divisionId, divisionId)
-        )
+      .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)));
+
+    // Update daftar checklist jika dikirim
+    if (input.checklists !== undefined) {
+      await tx
+        .delete(taskChecklists)
+        .where(
+          and(
+            eq(taskChecklists.taskId, taskId),
+            eq(taskChecklists.divisionId, divisionId)
+          )
+        );
+
+      if (input.checklists.length > 0) {
+        await tx.insert(taskChecklists).values(
+          input.checklists.map((item, idx) => ({
+            id: item.id ?? randomUUID(),
+            taskId,
+            divisionId,
+            assigneeId: item.assigneeId ?? null,
+            title: item.title,
+            isCompleted: item.isCompleted ?? false,
+            position: idx,
+            completedBy: item.isCompleted ? user.id : null,
+            completedAt: item.isCompleted ? new Date() : null,
+          }))
+        );
+      }
+    }
+
+    // Sinkronisasi task_assignees jika assigneeIds atau checklists berubah
+    if (input.assigneeIds !== undefined || input.checklists !== undefined) {
+      const currentAssignees =
+        input.assigneeIds ??
+        (
+          await tx
+            .select({ userId: taskAssignees.userId })
+            .from(taskAssignees)
+            .where(
+              and(
+                eq(taskAssignees.taskId, taskId),
+                eq(taskAssignees.divisionId, divisionId)
+              )
+            )
+        ).map((r) => r.userId);
+
+      const checklistAssignees = (input.checklists ?? [])
+        .map((c) => c.assigneeId)
+        .filter((uid): uid is string => Boolean(uid));
+
+      const mergedAssigneeIds = Array.from(
+        new Set([...currentAssignees, ...checklistAssignees])
       );
 
-    if (input.assigneeIds !== undefined) {
-      const assigneeIds = input.assigneeIds;
-
-      if (assigneeIds.length > 0) {
+      if (mergedAssigneeIds.length > 0) {
         const activeUsers = await tx
-          .select({
-            id: users.id,
-          })
+          .select({ id: users.id })
           .from(users)
           .where(
             and(
               eq(users.divisionId, divisionId),
               eq(users.isActive, true),
-              inArray(users.id, assigneeIds)
+              inArray(users.id, mergedAssigneeIds)
             )
           );
 
-        if (activeUsers.length !== assigneeIds.length) {
+        if (activeUsers.length !== mergedAssigneeIds.length) {
           throw new TaskServiceError(
             "Semua assignee harus merupakan user aktif dari divisi yang sama.",
             400
@@ -581,9 +646,9 @@ export async function updateTask(
           )
         );
 
-      if (assigneeIds.length > 0) {
+      if (mergedAssigneeIds.length > 0) {
         await tx.insert(taskAssignees).values(
-          assigneeIds.map((userId) => ({
+          mergedAssigneeIds.map((userId) => ({
             taskId,
             userId,
             divisionId,
@@ -596,40 +661,224 @@ export async function updateTask(
   return getTaskById(user, taskId);
 }
 
-export async function deleteTask(
+export async function addTaskChecklistItem(
   user: AuthenticatedUser,
-  taskId: string
+  taskId: string,
+  input: CreateChecklistItemInput
 ) {
   const divisionId = getDivisionId(user);
-
   await ensureActiveDivision(divisionId);
 
   await db.transaction(async (tx) => {
     const [task] = await tx
-      .select({
-        id: tasks.id,
-        createdBy: tasks.createdBy,
-      })
+      .select({ id: tasks.id })
       .from(tasks)
+      .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)))
+      .limit(1);
+
+    if (!task) {
+      throw new TaskServiceError("Task tidak ditemukan.", 404);
+    }
+
+    if (input.assigneeId) {
+      const [assignee] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, input.assigneeId),
+            eq(users.divisionId, divisionId),
+            eq(users.isActive, true)
+          )
+        )
+        .limit(1);
+
+      if (!assignee) {
+        throw new TaskServiceError(
+          "Member penanggung jawab harus aktif di divisi yang sama.",
+          400
+        );
+      }
+
+      // Otomatis tambahkan member ke task_assignees agar muncul di papan tugasnya
+      const [existingAssignee] = await tx
+        .select({ userId: taskAssignees.userId })
+        .from(taskAssignees)
+        .where(
+          and(
+            eq(taskAssignees.taskId, taskId),
+            eq(taskAssignees.userId, input.assigneeId),
+            eq(taskAssignees.divisionId, divisionId)
+          )
+        )
+        .limit(1);
+
+      if (!existingAssignee) {
+        await tx.insert(taskAssignees).values({
+          taskId,
+          userId: input.assigneeId,
+          divisionId,
+        });
+      }
+    }
+
+    const existingItems = await tx
+      .select({ position: taskChecklists.position })
+      .from(taskChecklists)
       .where(
         and(
-          eq(tasks.id, taskId),
-          eq(tasks.divisionId, divisionId)
+          eq(taskChecklists.taskId, taskId),
+          eq(taskChecklists.divisionId, divisionId)
+        )
+      )
+      .orderBy(desc(taskChecklists.position))
+      .limit(1);
+
+    const nextPosition =
+      existingItems.length > 0 ? existingItems[0].position + 1 : 0;
+
+    await tx.insert(taskChecklists).values({
+      id: randomUUID(),
+      taskId,
+      divisionId,
+      assigneeId: input.assigneeId ?? null,
+      title: input.title,
+      isCompleted: false,
+      position: nextPosition,
+    });
+  });
+
+  return getTaskById(user, taskId);
+}
+
+export async function updateTaskChecklistItem(
+  user: AuthenticatedUser,
+  taskId: string,
+  itemId: string,
+  input: UpdateChecklistItemInput
+) {
+  const divisionId = getDivisionId(user);
+  await ensureActiveDivision(divisionId);
+
+  await db.transaction(async (tx) => {
+    const [task] = await tx
+      .select({ id: tasks.id, createdBy: tasks.createdBy })
+      .from(tasks)
+      .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)))
+      .limit(1);
+
+    if (!task) {
+      throw new TaskServiceError("Task tidak ditemukan.", 404);
+    }
+
+    const [item] = await tx
+      .select()
+      .from(taskChecklists)
+      .where(
+        and(
+          eq(taskChecklists.id, itemId),
+          eq(taskChecklists.taskId, taskId),
+          eq(taskChecklists.divisionId, divisionId)
         )
       )
       .limit(1);
 
-    if (!task) {
+    if (!item) {
+      throw new TaskServiceError("Item checklist tidak ditemukan.", 404);
+    }
+
+    // Izin ceklis: division_admin, pembuat task, atau member yang ditugaskan pada item ini
+    const canModify =
+      user.role !== "member" ||
+      task.createdBy === user.id ||
+      item.assigneeId === user.id;
+
+    if (!canModify) {
       throw new TaskServiceError(
-        "Task tidak ditemukan.",
-        404
+        "Anda hanya dapat menceklis bagian tugas yang menjadi tanggung jawab Anda.",
+        403
       );
     }
 
-    if (
-      user.role === "member" &&
-      task.createdBy !== user.id
-    ) {
+    const nextCompleted =
+      input.isCompleted !== undefined ? input.isCompleted : !item.isCompleted;
+
+    await tx
+      .update(taskChecklists)
+      .set({
+        isCompleted: nextCompleted,
+        title: input.title !== undefined ? input.title : item.title,
+        assigneeId:
+          input.assigneeId !== undefined ? input.assigneeId : item.assigneeId,
+        completedBy: nextCompleted ? user.id : null,
+        completedAt: nextCompleted ? new Date() : null,
+      })
+      .where(
+        and(
+          eq(taskChecklists.id, itemId),
+          eq(taskChecklists.taskId, taskId),
+          eq(taskChecklists.divisionId, divisionId)
+        )
+      );
+  });
+
+  return getTaskById(user, taskId);
+}
+
+export async function deleteTaskChecklistItem(
+  user: AuthenticatedUser,
+  taskId: string,
+  itemId: string
+) {
+  const divisionId = getDivisionId(user);
+  await ensureActiveDivision(divisionId);
+
+  const [task] = await db
+    .select({ id: tasks.id, createdBy: tasks.createdBy })
+    .from(tasks)
+    .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)))
+    .limit(1);
+
+  if (!task) {
+    throw new TaskServiceError("Task tidak ditemukan.", 404);
+  }
+
+  if (user.role === "member" && task.createdBy !== user.id) {
+    throw new TaskServiceError(
+      "Hanya pembuat tugas atau admin divisi yang dapat menghapus bagian tugas.",
+      403
+    );
+  }
+
+  await db
+    .delete(taskChecklists)
+    .where(
+      and(
+        eq(taskChecklists.id, itemId),
+        eq(taskChecklists.taskId, taskId),
+        eq(taskChecklists.divisionId, divisionId)
+      )
+    );
+
+  return getTaskById(user, taskId);
+}
+
+export async function deleteTask(user: AuthenticatedUser, taskId: string) {
+  const divisionId = getDivisionId(user);
+  await ensureActiveDivision(divisionId);
+
+  await db.transaction(async (tx) => {
+    const [task] = await tx
+      .select({ id: tasks.id, createdBy: tasks.createdBy })
+      .from(tasks)
+      .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)))
+      .limit(1);
+
+    if (!task) {
+      throw new TaskServiceError("Task tidak ditemukan.", 404);
+    }
+
+    if (user.role === "member" && task.createdBy !== user.id) {
       throw new TaskServiceError(
         "Member hanya dapat menghapus task yang dibuat sendiri.",
         403
@@ -638,11 +887,6 @@ export async function deleteTask(
 
     await tx
       .delete(tasks)
-      .where(
-        and(
-          eq(tasks.id, taskId),
-          eq(tasks.divisionId, divisionId)
-        )
-      );
+      .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)));
   });
 }
