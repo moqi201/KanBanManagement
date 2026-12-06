@@ -6,10 +6,7 @@ import type { ZodIssue } from "zod";
 import type { AppEnv } from "../types";
 
 import { authMiddleware } from "../middleware/auth.middleware";
-import {
-  requireDivisionAdmin,
-  requireDivisionMember,
-} from "../middleware/permission.middleware";
+import { requireDivisionAdmin } from "../middleware/permission.middleware";
 
 import {
   createMemberSchema,
@@ -28,8 +25,7 @@ import {
 const memberRoutes = new Hono<AppEnv>();
 
 memberRoutes.use("/members", authMiddleware);
-memberRoutes.get("/members", requireDivisionMember);
-memberRoutes.post("/members", requireDivisionAdmin);
+memberRoutes.use("/members", requireDivisionAdmin);
 
 memberRoutes.use("/members/*", authMiddleware);
 memberRoutes.use("/members/*", requireDivisionAdmin);
