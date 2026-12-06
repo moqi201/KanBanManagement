@@ -1,9 +1,22 @@
 import { apiFetch, extractList } from "@/lib/api-client";
 import { memberApi } from "@/services/member-api";
-import { CreateTaskInput, Task, TaskAssigneeItem, TaskFilters, TaskPriority, TaskStatus, UpdateTaskInput } from "@/types/task";
+import {
+  ChecklistSummary,
+  CreateTaskInput,
+  Task,
+  TaskAssigneeItem,
+  TaskChecklistItem,
+  TaskFilters,
+  TaskPriority,
+  TaskStatus,
+  UpdateTaskInput,
+} from "@/types/task";
 
 function mapTaskFromBackend(raw: unknown, memberNameMap?: Map<string, string>): Task {
-  const t = (raw || {}) as Record<string, unknown>;
+  const rawObj = (raw || {}) as Record<string, unknown>;
+  const t = (
+    rawObj.task && typeof rawObj.task === "object" ? rawObj.task : rawObj
+  ) as Record<string, unknown>;
   const rawAssignees = Array.isArray(t.assignees)
     ? t.assignees
     : Array.isArray(t.taskAssignees)
@@ -85,6 +98,59 @@ function mapTaskFromBackend(raw: unknown, memberNameMap?: Map<string, string>): 
 
   const rawDueDate = (t.dueDate as string | null) ?? (t.due_date as string | null) ?? undefined;
 
+  const rawChecklists = Array.isArray(t.checklists) ? t.checklists : [];
+  const checklists: TaskChecklistItem[] = rawChecklists
+    .map((item: unknown, index: number) => {
+      const c = (item || {}) as Record<string, unknown>;
+      const assigneeObj =
+        c.assignee && typeof c.assignee === "object"
+          ? (c.assignee as Record<string, unknown>)
+          : null;
+      const assigneeId = assigneeObj?.id
+        ? String(assigneeObj.id)
+        : c.assigneeId
+        ? String(c.assigneeId)
+        : null;
+      const assigneeName = assigneeObj?.name
+        ? String(assigneeObj.name)
+        : assigneeId
+        ? memberNameMap?.get(assigneeId) || "Member"
+        : "";
+
+      return {
+        id: String(c.id || ""),
+        taskId: String(c.taskId || c.task_id || t.id || ""),
+        title: String(c.title || ""),
+        isCompleted: Boolean(c.isCompleted ?? c.is_completed ?? false),
+        position: typeof c.position === "number" ? c.position : index,
+        assignee:
+          assigneeId && assigneeName
+            ? { id: assigneeId, name: assigneeName }
+            : null,
+        completedAt: c.completedAt
+          ? String(c.completedAt)
+          : c.completed_at
+          ? String(c.completed_at)
+          : null,
+      };
+    })
+    .filter((c) => Boolean(c.id));
+
+  const rawSummary =
+    t.checklistSummary && typeof t.checklistSummary === "object"
+      ? (t.checklistSummary as Record<string, unknown>)
+      : null;
+  const checklistSummary: ChecklistSummary = {
+    total:
+      typeof rawSummary?.total === "number"
+        ? rawSummary.total
+        : checklists.length,
+    completed:
+      typeof rawSummary?.completed === "number"
+        ? rawSummary.completed
+        : checklists.filter((c) => c.isCompleted).length,
+  };
+
   return {
     id: String(t.id || ""),
     title: String(t.title || ""),
@@ -94,6 +160,8 @@ function mapTaskFromBackend(raw: unknown, memberNameMap?: Map<string, string>): 
     assigned_to: firstAssignee?.id || (t.assigned_to as string) || (t.assignedTo as string) || undefined,
     assignee_name: allAssigneeNames || undefined,
     assignees,
+    checklists,
+    checklistSummary,
     due_date: rawDueDate ? String(rawDueDate).slice(0, 10) : undefined,
     created_by: String(t.createdBy || t.created_by || ""),
     created_at: String(t.createdAt || t.created_at || ""),
@@ -150,7 +218,7 @@ export const taskApi = {
       ? [input.assigned_to]
       : [];
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       title: input.title,
       description: input.description || "",
       status: input.status || "todo",
@@ -158,6 +226,10 @@ export const taskApi = {
       dueDate: input.due_date || null,
       assigneeIds,
     };
+
+    if (input.checklists && input.checklists.length > 0) {
+      payload.checklists = input.checklists;
+    }
 
     const rawData = await apiFetch<unknown>("/api/tasks", {
       method: "POST",

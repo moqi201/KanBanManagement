@@ -22,6 +22,25 @@ export function PlatformAdminView() {
 
   // State Modal Buat Division Admin
   const [selectedDivision, setSelectedDivision] = useState<Division | null>(null);
+  const [adminListDivision, setAdminListDivision] = useState<Division | null>(null);
+  const [divisionAdmins, setDivisionAdmins] = useState<
+    Array<{ id: string; name: string; email: string; isActive: boolean }>
+  >([]);
+  const [isLoadingAdmins, setIsLoadingAdmins] = useState(false);
+
+  const handleOpenAdminList = async (div: Division) => {
+    setAdminListDivision(div);
+    setIsLoadingAdmins(true);
+    setDivisionAdmins([]);
+    try {
+      const admins = await divisionApi.getDivisionAdmins(div.id);
+      setDivisionAdmins(admins);
+    } catch {
+      setDivisionAdmins([]);
+    } finally {
+      setIsLoadingAdmins(false);
+    }
+  };
   const [adminName, setAdminName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
@@ -150,7 +169,8 @@ export function PlatformAdminView() {
           {divisions.map((div) => (
             <div
               key={div.id}
-              className="rounded-xl border border-border bg-card p-5 shadow-sm flex flex-col justify-between gap-4"
+              onClick={() => handleOpenAdminList(div)}
+              className="cursor-pointer rounded-xl border border-border bg-card p-5 shadow-sm flex flex-col justify-between gap-4 transition-colors hover:border-palette-olive/50"
             >
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
@@ -173,7 +193,10 @@ export function PlatformAdminView() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => handleToggleStatus(div)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleStatus(div);
+                  }}
                 >
                   {div.isActive ? "Nonaktifkan" : "Aktifkan"}
                 </Button>
@@ -182,7 +205,10 @@ export function PlatformAdminView() {
                   type="button"
                   size="sm"
                   disabled={!div.isActive}
-                  onClick={() => setSelectedDivision(div)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedDivision(div);
+                  }}
                   className="gap-1.5"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
@@ -193,6 +219,75 @@ export function PlatformAdminView() {
           ))}
         </div>
       )}
+
+      {/* Modal Daftar Admin Divisi */}
+      <Modal
+        isOpen={Boolean(adminListDivision)}
+        onClose={() => setAdminListDivision(null)}
+        title={`Admin Divisi — ${adminListDivision?.name || ""}`}
+        description="Daftar Division Admin yang bertugas pada divisi ini."
+      >
+        <div className="space-y-3">
+          {isLoadingAdmins ? (
+            <p className="py-6 text-center text-sm text-muted-foreground font-sans">
+              Memuat daftar admin divisi...
+            </p>
+          ) : divisionAdmins.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border bg-palette-cream/25 p-5 text-center space-y-3">
+              <p className="text-xs text-muted-foreground font-sans">
+                Belum ada Admin Divisi yang ditugaskan pada divisi ini.
+              </p>
+              {adminListDivision?.isActive && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const div = adminListDivision;
+                    setAdminListDivision(null);
+                    setSelectedDivision(div);
+                  }}
+                  className="gap-1.5 font-heading uppercase text-xs tracking-wider"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Tambah Admin
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {divisionAdmins.map((admin) => (
+                <div
+                  key={admin.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-palette-cream/30 px-3 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-palette-olive text-palette-cream text-xs font-heading font-bold uppercase">
+                      {admin.name.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-palette-brown truncate font-sans">
+                        {admin.name}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground truncate font-sans">
+                        {admin.email}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-heading font-semibold uppercase tracking-wider shrink-0 ${
+                      admin.isActive
+                        ? "bg-palette-sage/25 text-palette-brown"
+                        : "bg-destructive/10 text-destructive"
+                    }`}
+                  >
+                    {admin.isActive ? "Aktif" : "Nonaktif"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
 
       {/* Modal Buat Divisi */}
       <Modal

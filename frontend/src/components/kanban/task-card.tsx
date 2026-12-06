@@ -10,6 +10,7 @@ import {
 import { Task } from "@/types/task";
 import { Badge } from "@/components/ui/badge";
 import { useKanbanStore } from "@/store/kanban-store";
+import { useAuthStore } from "@/store/auth-store";
 
 interface TaskCardProps {
   task: Task;
@@ -17,7 +18,12 @@ interface TaskCardProps {
 
 export function TaskCard({ task }: TaskCardProps) {
   const { openDetail, moveTaskStatus } = useKanbanStore();
+  const { user } = useAuthStore();
   const [isDragging, setIsDragging] = useState(false);
+
+  const hasMyChecklistPart = Boolean(
+    user?.id && task.checklists?.some((c) => c.assignee?.id === user.id)
+  );
 
   const getPriorityVariant = (priority: Task["priority"]) => {
     switch (priority) {
@@ -108,11 +114,18 @@ export function TaskCard({ task }: TaskCardProps) {
       {/* Footer Info & Quick Status Actions */}
       <div className="mt-4 flex flex-col gap-2 border-t border-border/60 pt-3">
         {task.checklistSummary && task.checklistSummary.total > 0 && (
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-palette-brown">
-            <Check className="h-3.5 w-3.5 text-palette-olive" />
-            <span>
-              {task.checklistSummary.completed}/{task.checklistSummary.total} selesai
-            </span>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-palette-brown">
+            <div className="flex items-center gap-1.5">
+              <Check className="h-3.5 w-3.5 text-palette-olive" />
+              <span>
+                {task.checklistSummary.completed}/{task.checklistSummary.total} selesai
+              </span>
+            </div>
+            {hasMyChecklistPart && (
+              <span className="rounded-full bg-palette-olive/15 px-2 py-0.5 text-[10px] font-heading font-semibold uppercase tracking-wider text-palette-olive">
+                Bagian Tugas Kamu
+              </span>
+            )}
           </div>
         )}
 

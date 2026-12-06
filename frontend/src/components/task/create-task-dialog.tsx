@@ -26,9 +26,19 @@ export function CreateTaskDialog() {
     memberApi
       .getMembers()
       .then((list) => {
-        if (active) {
-          setMembers(list.filter((m) => m.status === "active").map((m) => ({ id: m.id, name: m.name })));
+        if (!active) return;
+        const activeList = list
+          .filter(
+            (m: { status?: string; isActive?: boolean }) =>
+              m.status === "active" || m.isActive === true
+          )
+          .map((m) => ({ id: m.id, name: m.name }));
+
+        if (user && !activeList.some((m) => m.id === user.id)) {
+          activeList.unshift({ id: user.id, name: user.name });
         }
+
+        setMembers(activeList);
       })
       .catch(() => {
         if (active && user) {

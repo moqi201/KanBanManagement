@@ -63,6 +63,29 @@ export const divisionApi = {
     return mapDivisionFromBackend(rawData);
   },
 
+  async getDivisionAdmins(
+    divisionId: string
+  ): Promise<Array<{ id: string; name: string; email: string; isActive: boolean }>> {
+    const rawData = await apiFetch<unknown>(`/api/divisions/${divisionId}`);
+    const obj = (rawData || {}) as Record<string, unknown>;
+    const divObj = (obj.division || obj) as Record<string, unknown>;
+    const adminsRaw = Array.isArray(divObj.admins)
+      ? divObj.admins
+      : Array.isArray(obj.admins)
+      ? obj.admins
+      : [];
+
+    return adminsRaw.map((item) => {
+      const a = (item || {}) as Record<string, unknown>;
+      return {
+        id: String(a.id || ""),
+        name: String(a.name || "Admin"),
+        email: String(a.email || ""),
+        isActive: typeof a.isActive === "boolean" ? a.isActive : Boolean(a.is_active ?? true),
+      };
+    });
+  },
+
   async createDivisionAdmin(
     divisionId: string,
     input: CreateDivisionAdminInput

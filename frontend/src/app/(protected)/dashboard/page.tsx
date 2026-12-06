@@ -99,7 +99,9 @@ export default function DashboardPage() {
           (t) =>
             t.assigned_to === user.id ||
             (t.assignee_name &&
-              t.assignee_name.toLowerCase() === user.name.toLowerCase())
+              t.assignee_name.toLowerCase() === user.name.toLowerCase()) ||
+            t.assignees?.some((a) => a.id === user.id) ||
+            t.checklists?.some((c) => c.assignee?.id === user.id)
         )
       : tasks;
 
