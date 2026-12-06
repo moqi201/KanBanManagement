@@ -24,10 +24,12 @@ import {
 
 const memberRoutes = new Hono<AppEnv>();
 
+// Semua route /members wajib login
 memberRoutes.use("/members", authMiddleware);
-memberRoutes.use("/members", requireDivisionAdmin);
-
 memberRoutes.use("/members/*", authMiddleware);
+
+// Operasi tulis/edit member hanya untuk Division Admin
+memberRoutes.post("/members", requireDivisionAdmin);
 memberRoutes.use("/members/*", requireDivisionAdmin);
 
 function formatValidationErrors(issues: ZodIssue[]) {
@@ -118,18 +120,22 @@ const validateMemberStatus = zValidator(
   }
 );
 
-// GET /api/members
+// GET /api/members -> Dapat diakses oleh member maupun division_admin
 memberRoutes.get("/members", async (c) => {
   try {
     const user = c.get("authUser");
     const data = await getAllMembers(user);
 
+    // Member biasa hanya menerima daftar anggota divisi yang masih aktif
+    const filteredMembers =
+      user.role === "member" ? data.filter((m) => m.isActive) : data;
+
     return c.json({
       success: true,
       message: "Daftar Member berhasil diambil.",
       data: {
-        members: data,
-        total: data.length,
+        members: filteredMembers,
+        total: filteredMembers.length,
       },
     });
   } catch (error) {
