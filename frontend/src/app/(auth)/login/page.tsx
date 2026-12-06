@@ -124,7 +124,7 @@ export default function LoginPage() {
                   <Input
                     id="password"
                     type="password"
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Minimal 12 karakter"
                     className="pl-9"
                     error={Boolean(errors.password)}
                     {...register("password")}

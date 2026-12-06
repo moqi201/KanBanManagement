@@ -258,8 +258,8 @@ function RegisterInviteContent() {
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimal 6 karakter"
-                        minLength={6}
+                        placeholder="Minimal 12 karakter"
+                        minLength={12}
                         className="pl-9"
                         required
                       />
