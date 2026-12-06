@@ -13,6 +13,8 @@ import {
   calendarTaskQuerySchema,
   createTaskSchema,
   updateTaskSchema,
+  createChecklistItemSchema,
+  updateChecklistItemSchema,
 } from "../validators/task.schema";
 
 import {
@@ -23,6 +25,9 @@ import {
   createTask,
   updateTask,
   deleteTask,
+  addTaskChecklistItem,
+  updateTaskChecklistItem,
+  deleteTaskChecklistItem,
 } from "../services/task.service";
 
 const taskRoutes = new Hono<AppEnv>();
@@ -130,6 +135,40 @@ const validateUpdateTask = zValidator(
         {
           success: false,
           message: "Data perubahan task tidak valid.",
+          errors: formatValidationErrors(result.error.issues),
+        },
+        400
+      );
+    }
+  }
+);
+
+const validateCreateChecklistItem = zValidator(
+  "json",
+  createChecklistItemSchema,
+  (result, c) => {
+    if (!result.success) {
+      return c.json(
+        {
+          success: false,
+          message: "Data item checklist tidak valid.",
+          errors: formatValidationErrors(result.error.issues),
+        },
+        400
+      );
+    }
+  }
+);
+
+const validateUpdateChecklistItem = zValidator(
+  "json",
+  updateChecklistItemSchema,
+  (result, c) => {
+    if (!result.success) {
+      return c.json(
+        {
+          success: false,
+          message: "Data perubahan item checklist tidak valid.",
           errors: formatValidationErrors(result.error.issues),
         },
         400
@@ -279,6 +318,84 @@ taskRoutes.delete(
         success: true,
         message: "Task berhasil dihapus.",
         data: null,
+      });
+    } catch (error) {
+      return handleTaskError(c, error);
+    }
+  }
+);
+
+// POST /api/tasks/:id/checklists
+taskRoutes.post(
+  "/tasks/:id/checklists",
+  validateCreateChecklistItem,
+  async (c) => {
+    try {
+      const user = c.get("authUser");
+      const taskId = c.req.param("id");
+      const input = c.req.valid("json");
+
+      const data = await addTaskChecklistItem(user, taskId, input);
+
+      return c.json(
+        {
+          success: true,
+          message: "Item checklist berhasil ditambahkan.",
+          data: {
+            task: data,
+          },
+        },
+        201
+      );
+    } catch (error) {
+      return handleTaskError(c, error);
+    }
+  }
+);
+
+// PATCH /api/tasks/:id/checklists/:itemId
+taskRoutes.patch(
+  "/tasks/:id/checklists/:itemId",
+  validateUpdateChecklistItem,
+  async (c) => {
+    try {
+      const user = c.get("authUser");
+      const taskId = c.req.param("id");
+      const itemId = c.req.param("itemId");
+      const input = c.req.valid("json");
+
+      const data = await updateTaskChecklistItem(user, taskId, itemId, input);
+
+      return c.json({
+        success: true,
+        message: "Item checklist berhasil diperbarui.",
+        data: {
+          task: data,
+        },
+      });
+    } catch (error) {
+      return handleTaskError(c, error);
+    }
+  }
+);
+
+// DELETE /api/tasks/:id/checklists/:itemId
+taskRoutes.delete(
+  "/tasks/:id/checklists/:itemId",
+  async (c) => {
+    try {
+      const user = c.get("authUser");
+      const taskId = c.req.param("id");
+      const itemId = c.req.param("itemId");
+
+      const data = await deleteTaskChecklistItem(user, taskId, itemId);
+
+      return c.json({
+        success: true,
+        message: "Item checklist berhasil dihapus.",
+        data: {
+          task: data,
+        },
       });
     } catch (error) {
       return handleTaskError(c, error);

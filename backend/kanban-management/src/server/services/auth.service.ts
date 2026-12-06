@@ -10,6 +10,23 @@ export const SESSION_COOKIE_NAME = "kanban_session";
 
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
+const isProduction = process.env.NODE_ENV === "production";
+
+export function getSessionCookieOptions(expiresAt?: Date) {
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: (isProduction ? "None" : "Lax") as "None" | "Lax",
+    path: "/",
+    ...(expiresAt
+      ? {
+          maxAge: SESSION_TTL_SECONDS,
+          expires: expiresAt,
+        }
+      : {}),
+  };
+}
+
 type AuthErrorStatus = 401 | 403;
 
 export class AuthServiceError extends Error {

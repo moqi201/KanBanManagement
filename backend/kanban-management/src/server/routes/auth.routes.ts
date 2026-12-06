@@ -15,7 +15,7 @@ import { loginRateLimit } from "../middleware/rate-limit.middleware";
 import {
   AuthServiceError,
   SESSION_COOKIE_NAME,
-  SESSION_TTL_SECONDS,
+  getSessionCookieOptions,
   loginWithCredentials,
   revokeSession,
 } from "../services/auth.service";
@@ -23,8 +23,6 @@ import {
 import { authMiddleware } from "../middleware/auth.middleware";
 
 const authRoutes = new Hono<AppEnv>();
-
-const isProduction = process.env.NODE_ENV === "production";
 
 const validateLogin = zValidator(
   "json",
@@ -58,19 +56,11 @@ authRoutes.post(
         email,
         password
       );
-      const isProduction = process.env.NODE_ENV === "production";
       setCookie(
         c,
         SESSION_COOKIE_NAME,
         result.token,
-        {
-          httpOnly: true,
-          secure: isProduction,
-          sameSite: isProduction ? "None" : "Lax",
-          path: "/",
-          maxAge: SESSION_TTL_SECONDS,
-          expires: result.expiresAt,
-        }
+        getSessionCookieOptions(result.expiresAt)
       );
 
       return c.json({
@@ -130,11 +120,7 @@ authRoutes.post(
   async (c) => {
     const token = getCookie(c, SESSION_COOKIE_NAME);
 
-    deleteCookie(c, SESSION_COOKIE_NAME, {
-      path: "/",
-      secure: isProduction,
-      sameSite: isProduction ? "None" : "Lax",
-    });
+    deleteCookie(c, SESSION_COOKIE_NAME, getSessionCookieOptions());
 
     try {
       if (token) {

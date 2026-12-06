@@ -4,6 +4,7 @@ import {
   and,
   asc,
   eq,
+  inArray,
   ne,
 } from "drizzle-orm";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -134,7 +135,7 @@ export async function getAllMembers(
     .where(
       and(
         eq(users.divisionId, divisionId),
-        eq(users.role, "member")
+        inArray(users.role, ["member", "division_admin"])
       )
     )
     .orderBy(asc(users.name));

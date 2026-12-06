@@ -6,7 +6,10 @@ import type { ZodIssue } from "zod";
 import type { AppEnv } from "../types";
 
 import { authMiddleware } from "../middleware/auth.middleware";
-import { requireDivisionAdmin } from "../middleware/permission.middleware";
+import {
+  requireDivisionAdmin,
+  requireDivisionMember,
+} from "../middleware/permission.middleware";
 
 import {
   createMemberSchema,
@@ -24,10 +27,15 @@ import {
 
 const memberRoutes = new Hono<AppEnv>();
 
+// Semua route /members dan /members/* wajib login
 memberRoutes.use("/members", authMiddleware);
-memberRoutes.use("/members", requireDivisionAdmin);
-
 memberRoutes.use("/members/*", authMiddleware);
+
+// GET /api/members -> Dapat diakses oleh member maupun division_admin
+memberRoutes.get("/members", requireDivisionMember);
+
+// Operasi tulis/edit member hanya untuk Division Admin
+memberRoutes.post("/members", requireDivisionAdmin);
 memberRoutes.use("/members/*", requireDivisionAdmin);
 
 function formatValidationErrors(issues: ZodIssue[]) {
@@ -124,12 +132,16 @@ memberRoutes.get("/members", async (c) => {
     const user = c.get("authUser");
     const data = await getAllMembers(user);
 
+    // Member biasa hanya menerima daftar anggota divisi yang masih aktif
+    const filteredMembers =
+      user.role === "member" ? data.filter((m) => m.isActive) : data;
+
     return c.json({
       success: true,
       message: "Daftar Member berhasil diambil.",
       data: {
-        members: data,
-        total: data.length,
+        members: filteredMembers,
+        total: filteredMembers.length,
       },
     });
   } catch (error) {

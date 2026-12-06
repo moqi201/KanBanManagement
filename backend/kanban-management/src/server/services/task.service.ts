@@ -205,6 +205,36 @@ async function getScopedTask(taskId: string, divisionId: string) {
   return task;
 }
 
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function ensureMemberCanEditTask(
+  tx: DbTransaction,
+  user: AuthenticatedUser,
+  task: { id: string; createdBy: string },
+  divisionId: string,
+  errorMessage: string
+) {
+  if (user.role !== "member" || task.createdBy === user.id) {
+    return;
+  }
+
+  const [assignment] = await tx
+    .select({ taskId: taskAssignees.taskId })
+    .from(taskAssignees)
+    .where(
+      and(
+        eq(taskAssignees.taskId, task.id),
+        eq(taskAssignees.userId, user.id),
+        eq(taskAssignees.divisionId, divisionId)
+      )
+    )
+    .limit(1);
+
+  if (!assignment) {
+    throw new TaskServiceError(errorMessage, 403);
+  }
+}
+
 export async function getAllTasks(
   user: AuthenticatedUser,
   filters: TaskQueryInput
@@ -489,26 +519,13 @@ export async function updateTask(
       );
     }
 
-    if (user.role === "member" && task.createdBy !== user.id) {
-      const [assignment] = await tx
-        .select({ taskId: taskAssignees.taskId })
-        .from(taskAssignees)
-        .where(
-          and(
-            eq(taskAssignees.taskId, taskId),
-            eq(taskAssignees.userId, user.id),
-            eq(taskAssignees.divisionId, divisionId)
-          )
-        )
-        .limit(1);
-
-      if (!assignment) {
-        throw new TaskServiceError(
-          "Anda hanya dapat mengedit task yang dibuat sendiri atau ditugaskan kepada Anda.",
-          403
-        );
-      }
-    }
+    await ensureMemberCanEditTask(
+      tx,
+      user,
+      task,
+      divisionId,
+      "Anda hanya dapat mengedit task yang dibuat sendiri atau ditugaskan kepada Anda."
+    );
 
     // Validasi: jika status diubah ke "done", pastikan semua checklist sudah terceklis
     if (input.status === "done") {
@@ -671,7 +688,7 @@ export async function addTaskChecklistItem(
 
   await db.transaction(async (tx) => {
     const [task] = await tx
-      .select({ id: tasks.id })
+      .select({ id: tasks.id, createdBy: tasks.createdBy })
       .from(tasks)
       .where(and(eq(tasks.id, taskId), eq(tasks.divisionId, divisionId)))
       .limit(1);
@@ -679,6 +696,14 @@ export async function addTaskChecklistItem(
     if (!task) {
       throw new TaskServiceError("Task tidak ditemukan.", 404);
     }
+
+    await ensureMemberCanEditTask(
+      tx,
+      user,
+      task,
+      divisionId,
+      "Anda hanya dapat menambahkan checklist pada task yang dibuat sendiri atau ditugaskan kepada Anda."
+    );
 
     if (input.assigneeId) {
       const [assignee] = await tx

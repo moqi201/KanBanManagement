@@ -44,10 +44,31 @@ function isDuplicateEntry(error: unknown): boolean {
 }
 
 export async function getAllDivisions() {
-  return db
-    .select()
-    .from(divisions)
-    .orderBy(asc(divisions.name));
+  const [allDivisions, divisionAdmins] = await Promise.all([
+    db
+      .select()
+      .from(divisions)
+      .orderBy(asc(divisions.name)),
+    db
+      .select({
+        id: users.id,
+        divisionId: users.divisionId,
+        name: users.name,
+        email: users.email,
+        isActive: users.isActive,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(eq(users.role, "division_admin"))
+      .orderBy(asc(users.createdAt)),
+  ]);
+
+  return allDivisions.map((division) => ({
+    ...division,
+    admins: divisionAdmins.filter(
+      (admin) => admin.divisionId === division.id
+    ),
+  }));
 }
 
 export async function getDivisionById(id: string) {
@@ -64,7 +85,28 @@ export async function getDivisionById(id: string) {
     );
   }
 
-  return division;
+  const admins = await db
+    .select({
+      id: users.id,
+      divisionId: users.divisionId,
+      name: users.name,
+      email: users.email,
+      isActive: users.isActive,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(
+      and(
+        eq(users.divisionId, id),
+        eq(users.role, "division_admin")
+      )
+    )
+    .orderBy(asc(users.createdAt));
+
+  return {
+    ...division,
+    admins,
+  };
 }
 
 export async function createDivision(
