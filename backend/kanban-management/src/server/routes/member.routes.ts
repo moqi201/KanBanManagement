@@ -128,8 +128,7 @@ const validateMemberStatus = zValidator(
 memberRoutes.get("/members", async (c) => {
   try {
     const user = c.get("authUser");
-    const includeAdmins = c.req.query("includeAdmins") === "true";
-    const data = await getAllMembers(user, { includeAdmins });
+    const data = await getAllMembers(user);
 
     // Member biasa hanya menerima daftar anggota divisi yang masih aktif
     const filteredMembers =

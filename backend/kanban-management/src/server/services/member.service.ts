@@ -114,16 +114,11 @@ async function getScopedMember(
 }
 
 export async function getAllMembers(
-  user: AuthenticatedUser,
-  options?: { includeAdmins?: boolean }
+  user: AuthenticatedUser
 ) {
   const divisionId = getDivisionId(user);
 
   await ensureActiveDivision(divisionId);
-
-  const roleFilter = options?.includeAdmins
-    ? inArray(users.role, ["member", "division_admin"])
-    : eq(users.role, "member");
 
   return db
     .select({
@@ -140,7 +135,7 @@ export async function getAllMembers(
     .where(
       and(
         eq(users.divisionId, divisionId),
-        roleFilter
+        inArray(users.role, ["member", "division_admin"])
       )
     )
     .orderBy(asc(users.name));
