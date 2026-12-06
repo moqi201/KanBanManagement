@@ -27,12 +27,14 @@ import {
 
 const memberRoutes = new Hono<AppEnv>();
 
-// Semua route /members wajib login
+// Semua route /members dan /members/* wajib login
 memberRoutes.use("/members", authMiddleware);
 memberRoutes.use("/members/*", authMiddleware);
 
-// Akses baca /members untuk member & division_admin; tulis/edit khusus Division Admin
+// GET /api/members -> Dapat diakses oleh member maupun division_admin
 memberRoutes.get("/members", requireDivisionMember);
+
+// Operasi tulis/edit member hanya untuk Division Admin
 memberRoutes.post("/members", requireDivisionAdmin);
 memberRoutes.use("/members/*", requireDivisionAdmin);
 
@@ -124,7 +126,7 @@ const validateMemberStatus = zValidator(
   }
 );
 
-// GET /api/members -> Dapat diakses oleh member maupun division_admin
+// GET /api/members
 memberRoutes.get("/members", async (c) => {
   try {
     const user = c.get("authUser");
