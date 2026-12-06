@@ -24,6 +24,7 @@ import { MemberTable } from "@/components/members/member-table";
 import { MemberFormValues } from "@/lib/validation/member-schema";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { AppFooter } from "@/components/layout/app-footer";
+import { CopyInviteLinkButton } from "@/components/shared/copy-invite-link-button";
 import { toast } from "@/store/toast-store";
 
 export default function MembersPage() {
@@ -247,13 +248,16 @@ export default function MembersPage() {
             </p>
           </div>
 
-          <Button
-            onClick={() => setIsAddOpen(true)}
-            className="gap-2 font-heading uppercase text-xs tracking-wider shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            Tambah Anggota
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <CopyInviteLinkButton label="Salin Link Undangan Member" />
+            <Button
+              onClick={() => setIsAddOpen(true)}
+              className="gap-2 font-heading uppercase text-xs tracking-wider shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              Tambah Anggota
+            </Button>
+          </div>
         </div>
 
         {/* Search Bar */}
