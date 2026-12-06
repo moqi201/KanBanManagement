@@ -6,6 +6,7 @@ import { divisionRoutes } from "./routes/division.routes";
 import { taskRoutes } from "./routes/task.routes";
 import { memberRoutes } from "./routes/member.routes";
 import { discussionRoutes } from "./routes/discussion.routes";
+import { inviteRoutes } from "./routes/invite.routes";
 import {
   corsMiddleware,
   csrfMiddleware,
@@ -20,6 +21,7 @@ app.route("/api", divisionRoutes);
 app.route("/api", taskRoutes);
 app.route("/api", memberRoutes);
 app.route("/api", discussionRoutes);
+app.route("/api", inviteRoutes);
 app.notFound((c) => {
   return c.json(
     {

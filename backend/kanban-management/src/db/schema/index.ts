@@ -6,3 +6,4 @@ export * from "./tasks";
 export * from "./task-assignees";
 export * from "./sessions";
 export * from "./task-checklists";
+export * from "./registration-invites";
