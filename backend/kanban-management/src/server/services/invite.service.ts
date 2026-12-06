@@ -48,11 +48,16 @@ function isDuplicateEntry(error: unknown): boolean {
 }
 
 async function getAvailableDivisionsForAdmin() {
-  // Cari seluruh divisionId yang sudah memiliki user terdaftar dengan role division_admin
+  // Cari seluruh divisionId yang sudah memiliki division_admin aktif
   const assignedAdminRows = await db
     .select({ divisionId: users.divisionId })
     .from(users)
-    .where(eq(users.role, "division_admin"));
+    .where(
+      and(
+        eq(users.role, "division_admin"),
+        eq(users.isActive, true)
+      )
+    );
 
   const occupiedDivisionIds = assignedAdminRows
     .map((r) => r.divisionId)
@@ -334,14 +339,15 @@ export async function registerViaInviteToken(
         );
       }
 
-      // Guard race-condition: cek ulang apakah divisi ini baru saja diisi admin lain
+      // Guard race-condition: cek ulang apakah divisi ini baru saja diisi admin aktif lain
       const [existingDivisionAdmin] = await tx
         .select({ id: users.id })
         .from(users)
         .where(
           and(
             eq(users.divisionId, input.divisionId),
-            eq(users.role, "division_admin")
+            eq(users.role, "division_admin"),
+            eq(users.isActive, true)
           )
         )
         .limit(1);

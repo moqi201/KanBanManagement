@@ -6,7 +6,10 @@ import type { ZodIssue } from "zod";
 import type { AppEnv } from "../types";
 
 import { authMiddleware } from "../middleware/auth.middleware";
-import { requireDivisionAdmin } from "../middleware/permission.middleware";
+import {
+  requireDivisionAdmin,
+  requireDivisionMember,
+} from "../middleware/permission.middleware";
 
 import {
   createMemberSchema,
@@ -28,7 +31,8 @@ const memberRoutes = new Hono<AppEnv>();
 memberRoutes.use("/members", authMiddleware);
 memberRoutes.use("/members/*", authMiddleware);
 
-// Operasi tulis/edit member hanya untuk Division Admin
+// Akses baca /members untuk member & division_admin; tulis/edit khusus Division Admin
+memberRoutes.get("/members", requireDivisionMember);
 memberRoutes.post("/members", requireDivisionAdmin);
 memberRoutes.use("/members/*", requireDivisionAdmin);
 
@@ -124,7 +128,8 @@ const validateMemberStatus = zValidator(
 memberRoutes.get("/members", async (c) => {
   try {
     const user = c.get("authUser");
-    const data = await getAllMembers(user);
+    const includeAdmins = c.req.query("includeAdmins") === "true";
+    const data = await getAllMembers(user, { includeAdmins });
 
     // Member biasa hanya menerima daftar anggota divisi yang masih aktif
     const filteredMembers =

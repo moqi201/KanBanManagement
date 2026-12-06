@@ -9,10 +9,9 @@ import type { AppEnv } from "../types";
 
 import {
   SESSION_COOKIE_NAME,
+  getSessionCookieOptions,
   resolveSession,
 } from "../services/auth.service";
-
-const isProduction = process.env.NODE_ENV === "production";
 
 export const authMiddleware: MiddlewareHandler<AppEnv> =
   async (c, next) => {
@@ -32,10 +31,7 @@ export const authMiddleware: MiddlewareHandler<AppEnv> =
     const session = await resolveSession(token);
 
     if (!session) {
-      deleteCookie(c, SESSION_COOKIE_NAME, {
-        path: "/",
-        secure: isProduction,
-      });
+      deleteCookie(c, SESSION_COOKIE_NAME, getSessionCookieOptions());
 
       return c.json(
         {
