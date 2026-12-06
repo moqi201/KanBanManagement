@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CopyInviteLinkButton } from "@/components/shared/copy-invite-link-button";
 
 export function PlatformAdminView() {
   const [divisions, setDivisions] = useState<Division[]>([]);
@@ -117,13 +118,16 @@ export function PlatformAdminView() {
             Kelola divisi perusahaan dan buat akun Division Admin untuk setiap divisi.
           </p>
         </div>
-        <Button
-          onClick={() => setIsCreateDivOpen(true)}
-          className="font-heading uppercase tracking-wider gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Buat Divisi
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <CopyInviteLinkButton label="Salin Link Registrasi Admin Divisi" />
+          <Button
+            onClick={() => setIsCreateDivOpen(true)}
+            className="font-heading uppercase tracking-wider gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Buat Divisi
+          </Button>
+        </div>
       </div>
 
       {errorMsg && (
