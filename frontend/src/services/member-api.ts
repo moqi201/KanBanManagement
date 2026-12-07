@@ -12,7 +12,8 @@ function mapMemberFromBackend(raw: unknown): Member {
       : m.status !== "inactive";
 
   const rawRole = String(m.role || "member");
-  const mappedRole: Role = rawRole === "division_admin" ? "admin" : (rawRole as Role);
+  const mappedRole: Role =
+    rawRole === "division_admin" ? "admin" : (rawRole as Role);
 
   return {
     id: String(m.id || ""),
@@ -27,14 +28,35 @@ function mapMemberFromBackend(raw: unknown): Member {
 
 export const memberApi = {
   async getMembers(): Promise<Member[]> {
-    const rawData = await apiFetch<unknown>("/api/members");
-    const list = extractList<unknown>(rawData, ["members", "users", "items", "rows", "list"]);
-    return list.map(mapMemberFromBackend);
+    try {
+      const rawData = await apiFetch<unknown>("/api/teammates");
+      const list = extractList<unknown>(rawData, [
+        "members",
+        "users",
+        "items",
+        "rows",
+        "list",
+      ]);
+      return list
+        .map(mapMemberFromBackend)
+        .filter((m) => Boolean(m.id) && m.status === "active");
+    } catch {
+      // Fallback ke /api/members jika backend lokal belum memiliki endpoint /api/teammates
+      const rawData = await apiFetch<unknown>("/api/members");
+      const list = extractList<unknown>(rawData, [
+        "members",
+        "users",
+        "items",
+        "rows",
+        "list",
+      ]);
+      return list
+        .map(mapMemberFromBackend)
+        .filter((m) => Boolean(m.id) && m.status === "active");
+    }
   },
 
   async addMember(input: CreateMemberInput): Promise<Member> {
-    // Backend BE.md mewajibkan password (min 12 karakter) saat Division Admin membuat member baru.
-    // Jika dialog UI temanmu belum menyediakan input password, sediakan fallback sementara.
     const payload = {
       name: input.name,
       email: input.email,
@@ -59,8 +81,10 @@ export const memberApi = {
     return mapMemberFromBackend(rawData);
   },
 
-  async updateMemberStatus(id: string, status: "active" | "inactive"): Promise<void> {
-    // BE menggunakan boolean `isActive`, bukan string `status`
+  async updateMemberStatus(
+    id: string,
+    status: "active" | "inactive"
+  ): Promise<void> {
     await apiFetch<unknown>(`/api/members/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify({ isActive: status === "active" }),
