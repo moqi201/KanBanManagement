@@ -126,6 +126,31 @@ const validateMemberStatus = zValidator(
   }
 );
 
+// GET /api/teammates -> Mengambil seluruh anggota aktif (member & division_admin) satu divisi
+memberRoutes.get(
+  "/teammates",
+  authMiddleware,
+  requireDivisionMember,
+  async (c) => {
+    try {
+      const user = c.get("authUser");
+      const allMembers = await getAllMembers(user);
+      const activeMembers = allMembers.filter((m) => m.isActive);
+
+      return c.json({
+        success: true,
+        message: "Daftar rekan divisi aktif berhasil diambil.",
+        data: {
+          members: activeMembers,
+          total: activeMembers.length,
+        },
+      });
+    } catch (error) {
+      return handleMemberError(c, error);
+    }
+  }
+);
+
 // GET /api/members
 memberRoutes.get("/members", async (c) => {
   try {
