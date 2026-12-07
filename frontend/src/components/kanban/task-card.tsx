@@ -1,14 +1,9 @@
 import React, { useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Calendar,
-  Check,
-  Edit3,
-  GripVertical,
-} from "lucide-react";
+import { Calendar, Check, Edit3, GripVertical } from "lucide-react";
 import { Task } from "@/types/task";
+import { getPriorityMeta } from "@/lib/task-meta";
 import { Badge } from "@/components/ui/badge";
+import { TaskCardActions } from "@/components/kanban/task-card-actions";
 import { useKanbanStore } from "@/store/kanban-store";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -24,19 +19,6 @@ export function TaskCard({ task }: TaskCardProps) {
   const hasMyChecklistPart = Boolean(
     user?.id && task.checklists?.some((c) => c.assignee?.id === user.id)
   );
-
-  const getPriorityVariant = (priority: Task["priority"]) => {
-    switch (priority) {
-      case "high":
-        return "priorityHigh";
-      case "medium":
-        return "priorityMedium";
-      case "low":
-        return "priorityLow";
-      default:
-        return "outline";
-    }
-  };
 
   const formattedDate = task.due_date
     ? new Date(task.due_date).toLocaleDateString("id-ID", {
@@ -75,7 +57,7 @@ export function TaskCard({ task }: TaskCardProps) {
           >
             <GripVertical className="h-3.5 w-3.5" />
           </span>
-          <Badge variant={getPriorityVariant(task.priority)}>
+          <Badge variant={getPriorityMeta(task.priority).badgeVariant}>
             {task.priority}
           </Badge>
         </div>
@@ -155,67 +137,11 @@ export function TaskCard({ task }: TaskCardProps) {
           </button>
         </div>
 
-        {/* Quick Transition Bar */}
-        <div className="flex items-center justify-between pt-1 gap-1 text-[11px]">
-          {task.status === "todo" && (
-            <button
-              type="button"
-              draggable={false}
-              onClick={(e) => {
-                e.stopPropagation();
-                moveTaskStatus(task.id, "in_progress");
-              }}
-              className="ml-auto inline-flex items-center gap-1 rounded bg-palette-olive/10 px-2 py-1 font-semibold text-palette-olive hover:bg-palette-olive/20 transition-colors"
-            >
-              <span>Mulai</span>
-              <ArrowRight className="h-3 w-3" />
-            </button>
-          )}
-
-          {task.status === "in_progress" && (
-            <>
-              <button
-                type="button"
-                draggable={false}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  moveTaskStatus(task.id, "todo");
-                }}
-                className="inline-flex items-center gap-1 rounded bg-muted px-2 py-1 text-muted-foreground hover:bg-muted/80 transition-colors"
-              >
-                <ArrowLeft className="h-3 w-3" />
-                <span>To Do</span>
-              </button>
-              <button
-                type="button"
-                draggable={false}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  moveTaskStatus(task.id, "done");
-                }}
-                className="inline-flex items-center gap-1 rounded bg-palette-sage/20 px-2 py-1 font-semibold text-palette-brown hover:bg-palette-sage/30 transition-colors"
-              >
-                <span>Selesai</span>
-                <Check className="h-3 w-3" />
-              </button>
-            </>
-          )}
-
-          {/* {task.status === "done" && (
-            <button
-              type="button"
-              draggable={false}
-              onClick={(e) => {
-                e.stopPropagation();
-                moveTaskStatus(task.id, "in_progress");
-              }}
-              className="inline-flex items-center gap-1 rounded bg-muted px-2 py-1 text-muted-foreground hover:bg-muted/80 transition-colors"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              <span>Kembalikan ke Progress</span>
-            </button>
-          )} */}
-        </div>
+        <TaskCardActions
+          taskId={task.id}
+          status={task.status}
+          onMoveStatus={moveTaskStatus}
+        />
       </div>
     </article>
   );

@@ -21,12 +21,11 @@ import {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated, isLoading, error, clearError } = useAuthStore();
+  const { login, isAuthenticated, isLoading, error } = useAuthStore();
 
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -47,12 +46,6 @@ export default function LoginPage() {
     if (success) {
       router.push("/dashboard");
     }
-  };
-
-  const handleQuickFill = (email: string) => {
-    clearError();
-    setValue("email", email);
-    setValue("password", "password123");
   };
 
   return (
@@ -144,54 +137,6 @@ export default function LoginPage() {
                 {!isLoading && <ArrowRight className="h-4 w-4" />}
               </Button>
             </form>
-
-            {/* Quick-Fill Demo Section
-            <div className="pt-4 border-t border-border space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-heading uppercase tracking-wider font-semibold text-palette-brown">
-                  Akun Demo Uji Coba:
-                </span>
-                <span className="text-[11px]">Pass: password123</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleQuickFill("admin.marketing@kanban.com")}
-                  className="rounded-lg border border-palette-sage/30 bg-palette-sage/10 p-2 text-left transition hover:bg-palette-sage/20"
-                >
-                  <p className="font-semibold text-palette-brown">Admin Marketing</p>
-                  <p className="text-[10px] text-muted-foreground">Sarah Jenkins</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickFill("member.marketing@kanban.com")}
-                  className="rounded-lg border border-border bg-card p-2 text-left transition hover:bg-palette-cream/50"
-                >
-                  <p className="font-semibold text-palette-brown">Member Marketing</p>
-                  <p className="text-[10px] text-muted-foreground">Rian Pratama</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickFill("admin.it@kanban.com")}
-                  className="rounded-lg border border-palette-olive/30 bg-palette-olive/10 p-2 text-left transition hover:bg-palette-olive/20"
-                >
-                  <p className="font-semibold text-palette-olive">Admin IT</p>
-                  <p className="text-[10px] text-muted-foreground">Alex Wibowo</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickFill("member.it@kanban.com")}
-                  className="rounded-lg border border-border bg-card p-2 text-left transition hover:bg-palette-cream/50"
-                >
-                  <p className="font-semibold text-palette-olive">Member IT</p>
-                  <p className="text-[10px] text-muted-foreground">Dimas Setiawan</p>
-                </button>
-              </div>
-            </div> */}
           </CardContent>
         </Card>
 

@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, X } from "lucide-react";
 import { taskSchema, type TaskFormValues } from "@/lib/validation/task-schema";
 import { CreateTaskChecklistDraft } from "@/types/task";
-import { memberApi } from "@/services/member-api";
+import { useDivisionMembers } from "@/hooks/use-division-members";
 import { useKanbanStore } from "@/store/kanban-store";
 import { useAuthStore } from "@/store/auth-store";
+import { TaskCollabDraftList } from "@/components/task/task-collab-draft-list";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,37 +18,7 @@ export function CreateTaskDialog() {
   const { isCreateOpen, isSubmitting, addTask, closeCreate } = useKanbanStore();
   const { user } = useAuthStore();
   const [checklists, setChecklists] = useState<CreateTaskChecklistDraft[]>([]);
-  const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
-
-  useEffect(() => {
-    if (!isCreateOpen) return;
-    let active = true;
-    memberApi
-      .getMembers()
-      .then((list) => {
-        if (!active) return;
-        const activeList = list
-          .filter(
-            (m: { status?: string; isActive?: boolean }) =>
-              m.status === "active" || m.isActive === true
-          )
-          .map((m) => ({ id: m.id, name: m.name }));
-
-        if (user && !activeList.some((m) => m.id === user.id)) {
-          activeList.unshift({ id: user.id, name: user.name });
-        }
-
-        setMembers(activeList);
-      })
-      .catch(() => {
-        if (active && user) {
-          setMembers([{ id: user.id, name: user.name }]);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [isCreateOpen, user]);
+  const members = useDivisionMembers(isCreateOpen);
 
   const {
     register,
@@ -126,83 +96,12 @@ export function CreateTaskDialog() {
           />
         </div>
 
-        {/* Kolaborator & Subtugas Spesifik */}
-        <div className="space-y-2 rounded-lg border border-border bg-palette-cream/25 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <Label className="text-xs">Kolaborator & Tugas Spesifik</Label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setChecklists((prev) => [
-                  ...prev,
-                  { title: "", assigneeId: user?.id || null },
-                ])
-              }
-              className="h-7 gap-1 px-2 text-[11px] font-heading uppercase tracking-wider"
-            >
-              <Plus className="h-3 w-3" />
-              Tambah Kolaborator
-            </Button>
-          </div>
-
-          {checklists.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground font-sans">
-              Opsional: Tambahkan pembagian tugas spesifik untuk masing-masing kolaborator.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {checklists.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <Input
-                    value={item.title}
-                    onChange={(e) =>
-                      setChecklists((prev) =>
-                        prev.map((c, i) =>
-                          i === idx ? { ...c, title: e.target.value } : c
-                        )
-                      )
-                    }
-                    placeholder="Tugas spesifik kolaborator..."
-                    className="flex-1 h-9 text-xs"
-                  />
-                  <select
-                    aria-label="Pilih kolaborator"
-                    value={item.assigneeId || ""}
-                    onChange={(e) =>
-                      setChecklists((prev) =>
-                        prev.map((c, i) =>
-                          i === idx
-                            ? { ...c, assigneeId: e.target.value || null }
-                            : c
-                        )
-                      )
-                    }
-                    className="h-9 max-w-[130px] rounded-md border border-border bg-card px-2 text-xs text-palette-brown font-sans"
-                  >
-                    <option value="">Tanpa PIC</option>
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setChecklists((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    aria-label="Hapus baris"
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-destructive"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <TaskCollabDraftList
+          checklists={checklists}
+          onChange={setChecklists}
+          members={members}
+          defaultAssigneeId={user?.id || null}
+        />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
