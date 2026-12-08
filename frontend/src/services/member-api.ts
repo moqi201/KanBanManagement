@@ -37,11 +37,8 @@ export const memberApi = {
         "rows",
         "list",
       ]);
-      return list
-        .map(mapMemberFromBackend)
-        .filter((m) => Boolean(m.id) && m.status === "active");
+      return list.map(mapMemberFromBackend);
     } catch {
-      // Fallback ke /api/members jika backend lokal belum memiliki endpoint /api/teammates
       const rawData = await apiFetch<unknown>("/api/members");
       const list = extractList<unknown>(rawData, [
         "members",
@@ -50,9 +47,7 @@ export const memberApi = {
         "rows",
         "list",
       ]);
-      return list
-        .map(mapMemberFromBackend)
-        .filter((m) => Boolean(m.id) && m.status === "active");
+      return list.map(mapMemberFromBackend);
     }
   },
 
@@ -73,6 +68,10 @@ export const memberApi = {
   async updateMember(id: string, input: Partial<Member>): Promise<Member> {
     const payload: Record<string, unknown> = {};
     if (input.name !== undefined) payload.name = input.name;
+    if (input.email !== undefined) payload.email = input.email;
+    if (input.role !== undefined) {
+      payload.role = input.role === "admin" ? "division_admin" : input.role;
+    }
 
     const rawData = await apiFetch<unknown>(`/api/members/${id}`, {
       method: "PATCH",
