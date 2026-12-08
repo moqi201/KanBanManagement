@@ -8,6 +8,7 @@ import {
   UpdateTaskInput,
 } from "@/types/task";
 import { taskApi, taskChecklistApi } from "@/services/task-api";
+import { getStatusLabel } from "@/lib/task-meta";
 import { toast } from "@/store/toast-store";
 
 interface KanbanState {
@@ -50,252 +51,238 @@ interface KanbanState {
   closeDeleteConfirm: () => void;
 }
 
-const statusLabels: Record<TaskStatus, string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  done: "Done",
-};
+const replaceTaskInState = (
+  state: Pick<KanbanState, "tasks" | "selectedTask">,
+  updated: Task
+) => ({
+  tasks: state.tasks.map((t) => (t.id === updated.id ? updated : t)),
+  selectedTask: state.selectedTask?.id === updated.id ? updated : state.selectedTask,
+});
 
-export const useKanbanStore = create<KanbanState>((set, get) => ({
-  tasks: [],
-  isLoading: false,
-  isSubmitting: false,
-  error: null,
-  search: "",
-  statusFilter: "all",
-  priorityFilter: "all",
-  onlyMyTasks: false,
-
-  selectedTask: null,
-  isCreateOpen: false,
-  isDetailOpen: false,
-  isDeleteConfirmOpen: false,
-
-  fetchTasks: async (customFilters?: TaskFilters) => {
-    set({ isLoading: true, error: null });
+export const useKanbanStore = create<KanbanState>((set, get) => {
+  const runChecklistMutation = async (
+    action: () => Promise<Task>,
+    fallbackError: string,
+    successMessage?: string
+  ): Promise<boolean> => {
     try {
-      const { search, statusFilter, priorityFilter } = get();
-
-      const activeFilters: TaskFilters = {
-        search: customFilters?.search ?? (search ? search : undefined),
-        status:
-          customFilters?.status ??
-          (statusFilter !== "all" ? (statusFilter as TaskStatus) : undefined),
-        priority:
-          customFilters?.priority ??
-          (priorityFilter !== "all"
-            ? (priorityFilter as TaskPriority)
-            : undefined),
-      };
-
-      const tasks = await taskApi.getTasks(activeFilters);
-      set({ tasks, isLoading: false, error: null });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Gagal memuat daftar tugas";
-      set({ error: message, isLoading: false });
-    }
-  },
-
-  addTask: async (input: CreateTaskInput) => {
-    set({ isSubmitting: true, error: null });
-    try {
-      await taskApi.createTask(input);
-      await get().fetchTasks();
-      set({ isSubmitting: false, isCreateOpen: false });
-      toast.success("Tugas baru berhasil ditambahkan");
+      const updated = await action();
+      set((state) => replaceTaskInState(state, updated));
+      if (successMessage) toast.success(successMessage);
       return true;
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Gagal menambahkan tugas baru";
-      set({ error: message, isSubmitting: false });
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : fallbackError);
       return false;
     }
-  },
+  };
 
-  updateTask: async (id: string, input: UpdateTaskInput) => {
-    const currentTask = get().tasks.find((t) => t.id === id);
-    if (
-      currentTask?.status === "done" &&
-      input.status &&
-      input.status !== "done"
-    ) {
-      toast.error(
-        "Tugas yang sudah selesai tidak dapat diubah statusnya lagi.",
-      );
-      return false;
-    }
+  return {
+    tasks: [],
+    isLoading: false,
+    isSubmitting: false,
+    error: null,
+    search: "",
+    statusFilter: "all",
+    priorityFilter: "all",
+    onlyMyTasks: false,
 
-    set({ isSubmitting: true, error: null });
-    try {
-      const updated = await taskApi.updateTask(id, input);
+    selectedTask: null,
+    isCreateOpen: false,
+    isDetailOpen: false,
+    isDeleteConfirmOpen: false,
+
+    fetchTasks: async (customFilters?: TaskFilters) => {
+      set({ isLoading: true, error: null });
+      try {
+        const { search, statusFilter, priorityFilter } = get();
+        const activeFilters: TaskFilters = {
+          search: customFilters?.search ?? (search || undefined),
+          status:
+            customFilters?.status ??
+            (statusFilter !== "all" ? (statusFilter as TaskStatus) : undefined),
+          priority:
+            customFilters?.priority ??
+            (priorityFilter !== "all" ? (priorityFilter as TaskPriority) : undefined),
+        };
+
+        const tasks = await taskApi.getTasks(activeFilters);
+        set({ tasks, isLoading: false, error: null });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Gagal memuat daftar tugas";
+        set({ error: message, isLoading: false });
+      }
+    },
+
+    addTask: async (input: CreateTaskInput) => {
+      set({ isSubmitting: true, error: null });
+      try {
+        await taskApi.createTask(input);
+        await get().fetchTasks();
+        set({ isSubmitting: false, isCreateOpen: false });
+        toast.success("Tugas baru berhasil ditambahkan");
+        return true;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Gagal menambahkan tugas baru";
+        set({ error: message, isSubmitting: false });
+        toast.error(message);
+        return false;
+      }
+    },
+
+    updateTask: async (id: string, input: UpdateTaskInput) => {
+      const currentTask = get().tasks.find((t) => t.id === id);
+      if (currentTask?.status === "done" && input.status && input.status !== "done") {
+        toast.error("Tugas yang sudah selesai tidak dapat diubah statusnya lagi.");
+        return false;
+      }
+
+      set({ isSubmitting: true, error: null });
+      try {
+        const updated = await taskApi.updateTask(id, input);
+        set((state) => ({
+          ...replaceTaskInState(state, updated),
+          isSubmitting: false,
+        }));
+        toast.success("Perubahan tugas berhasil disimpan");
+        return true;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Gagal memperbarui tugas";
+        set({ error: message, isSubmitting: false });
+        toast.error(message);
+        return false;
+      }
+    },
+
+    deleteTask: async (id: string) => {
+      set({ isSubmitting: true, error: null });
+      try {
+        await taskApi.deleteTask(id);
+        set((state) => ({
+          tasks: state.tasks.filter((t) => t.id !== id),
+          selectedTask: null,
+          isDetailOpen: false,
+          isDeleteConfirmOpen: false,
+          isSubmitting: false,
+        }));
+        toast.info("Tugas berhasil dihapus");
+        return true;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Gagal menghapus tugas";
+        set({ error: message, isSubmitting: false });
+        toast.error(message);
+        return false;
+      }
+    },
+
+    moveTaskStatus: async (id: string, newStatus: TaskStatus) => {
+      const currentTask = get().tasks.find((t) => t.id === id);
+      if (!currentTask || currentTask.status === newStatus) return true;
+
+      if (currentTask.status === "done") {
+        toast.error("Tugas yang sudah selesai tidak dapat dipindahkan lagi.");
+        return false;
+      }
+
+      if (
+        newStatus === "done" &&
+        currentTask.checklistSummary &&
+        currentTask.checklistSummary.total > 0 &&
+        currentTask.checklistSummary.completed < currentTask.checklistSummary.total
+      ) {
+        toast.error(
+          "Selesaikan seluruh checklist terlebih dahulu sebelum memindahkan ke Done."
+        );
+        return false;
+      }
+
+      const previousTasks = get().tasks;
       set((state) => ({
-        tasks: state.tasks.map((t) => (t.id === id ? updated : t)),
-        selectedTask:
-          state.selectedTask?.id === id ? updated : state.selectedTask,
-        isSubmitting: false,
+        tasks: state.tasks.map((t) =>
+          t.id === id ? { ...t, status: newStatus } : t
+        ),
       }));
-      toast.success("Perubahan tugas berhasil disimpan");
-      return true;
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Gagal memperbarui tugas";
-      set({ error: message, isSubmitting: false });
-      toast.error(message);
-      return false;
-    }
-  },
 
-  deleteTask: async (id: string) => {
-    set({ isSubmitting: true, error: null });
-    try {
-      await taskApi.deleteTask(id);
-      set((state) => ({
-        tasks: state.tasks.filter((t) => t.id !== id),
-        selectedTask: null,
-        isDetailOpen: false,
-        isDeleteConfirmOpen: false,
-        isSubmitting: false,
-      }));
-      toast.info("Tugas berhasil dihapus");
-      return true;
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Gagal menghapus tugas";
-      set({ error: message, isSubmitting: false });
-      toast.error(message);
-      return false;
-    }
-  },
+      try {
+        await taskApi.updateTask(id, { status: newStatus });
+        toast.success(
+          `Tugas dipindahkan ke kolom "${getStatusLabel(newStatus).label}"`
+        );
+        return true;
+      } catch {
+        set({ tasks: previousTasks, error: "Gagal memindahkan status tugas" });
+        toast.error("Gagal memindahkan status tugas");
+        return false;
+      }
+    },
 
-  moveTaskStatus: async (id: string, newStatus: TaskStatus) => {
-    const currentTask = get().tasks.find((t) => t.id === id);
-    if (!currentTask || currentTask.status === newStatus) {
-      return true;
-    }
-
-    if (currentTask.status === "done") {
-      toast.error("Tugas yang sudah selesai tidak dapat dipindahkan lagi.");
-      return false;
-    }
-
-    if (
-      newStatus === "done" &&
-      currentTask.checklistSummary &&
-      currentTask.checklistSummary.total > 0 &&
-      currentTask.checklistSummary.completed < currentTask.checklistSummary.total
-    ) {
-      toast.error("Selesaikan seluruh checklist terlebih dahulu sebelum memindahkan ke Done.");
-      return false;
-    }
-
-    const previousTasks = get().tasks;
-    set((state) => ({
-      tasks: state.tasks.map((t) =>
-        t.id === id ? { ...t, status: newStatus } : t,
+    addChecklistItem: (taskId, title, assigneeId) =>
+      runChecklistMutation(
+        () => taskChecklistApi.addItem(taskId, { title, assigneeId }),
+        "Gagal menambah checklist",
+        "Item checklist ditambahkan"
       ),
-    }));
 
-    try {
-      await taskApi.updateTask(id, { status: newStatus });
-      toast.success(`Tugas dipindahkan ke kolom "${statusLabels[newStatus]}"`);
-      return true;
-    } catch {
-      set({ tasks: previousTasks, error: "Gagal memindahkan status tugas" });
-      toast.error("Gagal memindahkan status tugas");
-      return false;
-    }
-  },
+    toggleChecklistItem: (taskId, itemId, isCompleted) =>
+      runChecklistMutation(
+        () => taskChecklistApi.toggleItem(taskId, itemId, isCompleted),
+        "Gagal memperbarui checklist"
+      ),
 
-  addChecklistItem: async (taskId: string, title: string, assigneeId?: string | null) => {
-    try {
-      const updated = await taskChecklistApi.addItem(taskId, { title, assigneeId });
-      set((state) => ({
-        tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
-        selectedTask: state.selectedTask?.id === taskId ? updated : state.selectedTask,
-      }));
-      toast.success("Item checklist ditambahkan");
-      return true;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal menambah checklist");
-      return false;
-    }
-  },
+    deleteChecklistItem: async (taskId, itemId) => {
+      const ok = await runChecklistMutation(
+        () => taskChecklistApi.deleteItem(taskId, itemId),
+        "Gagal menghapus checklist"
+      );
+      if (ok) toast.info("Item checklist dihapus");
+      return ok;
+    },
 
-  toggleChecklistItem: async (taskId: string, itemId: string, isCompleted: boolean) => {
-    try {
-      const updated = await taskChecklistApi.toggleItem(taskId, itemId, isCompleted);
-      set((state) => ({
-        tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
-        selectedTask: state.selectedTask?.id === taskId ? updated : state.selectedTask,
-      }));
-      return true;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal memperbarui checklist");
-      return false;
-    }
-  },
+    setSearch: (search: string) => {
+      set({ search });
+      get().fetchTasks();
+    },
 
-  deleteChecklistItem: async (taskId: string, itemId: string) => {
-    try {
-      const updated = await taskChecklistApi.deleteItem(taskId, itemId);
-      set((state) => ({
-        tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
-        selectedTask: state.selectedTask?.id === taskId ? updated : state.selectedTask,
-      }));
-      toast.info("Item checklist dihapus");
-      return true;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal menghapus checklist");
-      return false;
-    }
-  },
+    setStatusFilter: (statusFilter: string) => {
+      set({ statusFilter });
+      get().fetchTasks();
+    },
 
-  setSearch: (search: string) => {
-    set({ search });
-    get().fetchTasks();
-  },
+    setPriorityFilter: (priorityFilter: string) => {
+      set({ priorityFilter });
+      get().fetchTasks();
+    },
 
-  setStatusFilter: (statusFilter: string) => {
-    set({ statusFilter });
-    get().fetchTasks();
-  },
+    toggleOnlyMyTasks: () =>
+      set((state) => ({ onlyMyTasks: !state.onlyMyTasks })),
 
-  setPriorityFilter: (priorityFilter: string) => {
-    set({ priorityFilter });
-    get().fetchTasks();
-  },
+    setOnlyMyTasks: (onlyMyTasks: boolean) => set({ onlyMyTasks }),
 
-  toggleOnlyMyTasks: () => {
-    set((state) => ({ onlyMyTasks: !state.onlyMyTasks }));
-  },
+    resetFilters: () => {
+      set({
+        search: "",
+        statusFilter: "all",
+        priorityFilter: "all",
+        onlyMyTasks: false,
+      });
+      get().fetchTasks({
+        search: undefined,
+        status: undefined,
+        priority: undefined,
+      });
+    },
 
-  setOnlyMyTasks: (onlyMyTasks: boolean) => {
-    set({ onlyMyTasks });
-  },
-
-  resetFilters: () => {
-    set({
-      search: "",
-      statusFilter: "all",
-      priorityFilter: "all",
-      onlyMyTasks: false,
-    });
-    get().fetchTasks({
-      search: undefined,
-      status: undefined,
-      priority: undefined,
-    });
-  },
-
-  setSelectedTask: (task: Task | null) => set({ selectedTask: task }),
-  openCreate: () => set({ isCreateOpen: true, error: null }),
-  closeCreate: () => set({ isCreateOpen: false }),
-  openDetail: (task: Task) =>
-    set({ selectedTask: task, isDetailOpen: true, error: null }),
-  closeDetail: () => set({ isDetailOpen: false }),
-  openDeleteConfirm: (task: Task) =>
-    set({ selectedTask: task, isDeleteConfirmOpen: true }),
-  closeDeleteConfirm: () => set({ isDeleteConfirmOpen: false }),
-}));
+    setSelectedTask: (task: Task | null) => set({ selectedTask: task }),
+    openCreate: () => set({ isCreateOpen: true, error: null }),
+    closeCreate: () => set({ isCreateOpen: false }),
+    openDetail: (task: Task) =>
+      set({ selectedTask: task, isDetailOpen: true, error: null }),
+    closeDetail: () => set({ isDetailOpen: false }),
+    openDeleteConfirm: (task: Task) =>
+      set({ selectedTask: task, isDeleteConfirmOpen: true }),
+    closeDeleteConfirm: () => set({ isDeleteConfirmOpen: false }),
+  };
+});

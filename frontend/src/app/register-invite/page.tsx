@@ -2,20 +2,11 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail, User } from "lucide-react";
 import { inviteApi, type PublicInviteInfo } from "@/services/invite-api";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { RegisterInviteForm } from "@/components/auth/register-invite-form";
+import { RegisterInviteStatus } from "@/components/auth/register-invite-status";
 
 function RegisterInviteContent() {
   const router = useRouter();
@@ -114,173 +105,26 @@ function RegisterInviteContent() {
 
         <Card className="border-border shadow-sm">
           {isLoadingInfo ? (
-            <CardContent className="py-10 text-center text-sm text-muted-foreground font-sans">
-              Memeriksa tautan undangan...
-            </CardContent>
+            <RegisterInviteStatus mode="loading" />
           ) : loadError ? (
-            <CardContent className="py-8 space-y-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-                <AlertCircle className="h-6 w-6" />
-              </div>
-              <div className="space-y-1">
-                <p className="font-heading text-base font-bold uppercase text-palette-brown">
-                  Undangan Tidak Valid
-                </p>
-                <p className="text-xs text-muted-foreground font-sans">
-                  {loadError}
-                </p>
-              </div>
-              <Button asChild variant="outline" className="font-heading uppercase text-xs tracking-wider">
-                <Link href="/login">Kembali ke Halaman Login</Link>
-              </Button>
-            </CardContent>
+            <RegisterInviteStatus mode="error" errorMessage={loadError} />
           ) : isSuccess ? (
-            <CardContent className="py-8 space-y-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-palette-olive/15 text-palette-olive">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-              <div className="space-y-1">
-                <p className="font-heading text-base font-bold uppercase text-palette-brown">
-                  Registrasi Berhasil!
-                </p>
-                <p className="text-xs text-muted-foreground font-sans">
-                  Akun Anda telah aktif. Mengalihkan ke halaman login...
-                </p>
-              </div>
-            </CardContent>
+            <RegisterInviteStatus mode="success" />
           ) : inviteInfo ? (
-            <>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg">
-                  {inviteInfo.targetRole === "division_admin"
-                    ? "Daftar Sebagai Admin Divisi"
-                    : "Daftar Sebagai Anggota Divisi"}
-                </CardTitle>
-                <CardDescription>
-                  {inviteInfo.targetRole === "division_admin"
-                    ? "Pilih divisi yang akan Anda kelola."
-                    : `Anda diundang untuk bergabung ke divisi ${
-                        inviteInfo.lockedDivision?.name || ""
-                      }.`}
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent>
-                {submitError && (
-                  <div
-                    role="alert"
-                    className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
-                  >
-                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>{submitError}</span>
-                  </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  {/* Divisi */}
-                  {inviteInfo.targetRole === "division_admin" ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="reg-division" required>
-                        Pilih Divisi
-                      </Label>
-                      {inviteInfo.availableDivisions.length === 0 ? (
-                        <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
-                          Semua divisi aktif sudah memiliki Admin Divisi.
-                        </p>
-                      ) : (
-                        <select
-                          id="reg-division"
-                          value={divisionId}
-                          onChange={(e) => setDivisionId(e.target.value)}
-                          required
-                          className="flex h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-palette-brown font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-palette-olive"
-                        >
-                          {inviteInfo.availableDivisions.map((div) => (
-                            <option key={div.id} value={div.id}>
-                              {div.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <Label>Divisi</Label>
-                      <div className="rounded-lg border border-border bg-palette-cream/40 px-3 py-2 text-sm font-semibold text-palette-brown font-sans">
-                        {inviteInfo.lockedDivision?.name || "Divisi"}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="reg-name" required>
-                      Nama Lengkap
-                    </Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="reg-name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Nama lengkap Anda"
-                        className="pl-9"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="reg-email" required>
-                      Email
-                    </Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="reg-email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="nama@kanban.com"
-                        className="pl-9"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="reg-password" required>
-                      Kata Sandi
-                    </Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="reg-password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimal 12 karakter"
-                        minLength={12}
-                        className="pl-9"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <Button
-                    type="submit"
-                    disabled={
-                      isSubmitting ||
-                      (inviteInfo.targetRole === "division_admin" &&
-                        inviteInfo.availableDivisions.length === 0)
-                    }
-                    className="w-full gap-2 font-heading uppercase tracking-wider"
-                  >
-                    {isSubmitting ? "Mendaftarkan..." : "Daftar & Aktifkan Akun"}
-                    {!isSubmitting && <ArrowRight className="h-4 w-4" />}
-                  </Button>
-                </form>
-              </CardContent>
-            </>
+            <RegisterInviteForm
+              inviteInfo={inviteInfo}
+              divisionId={divisionId}
+              name={name}
+              email={email}
+              password={password}
+              isSubmitting={isSubmitting}
+              submitError={submitError}
+              onDivisionChange={setDivisionId}
+              onNameChange={setName}
+              onEmailChange={setEmail}
+              onPasswordChange={setPassword}
+              onSubmit={handleSubmit}
+            />
           ) : null}
         </Card>
       </div>

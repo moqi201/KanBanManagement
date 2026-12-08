@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { taskSchema, type TaskFormValues } from "@/lib/validation/task-schema";
 import { TaskPriority, TaskStatus } from "@/types/task";
-import { memberApi } from "@/services/member-api";
+import { useDivisionMembers } from "@/hooks/use-division-members";
 import { useKanbanStore } from "@/store/kanban-store";
 import { useAuthStore } from "@/store/auth-store";
 import { TaskCollabChecklistPanel } from "@/components/task/task-collab-checklist-panel";
+import { TaskStatusSwitcher } from "@/components/task/task-status-switcher";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,37 +27,7 @@ export function TaskDetailDialog() {
     setSelectedTask,
   } = useKanbanStore();
   const { user } = useAuthStore();
-  const [members, setMembers] = useState<Array<{ id: string; name: string }>>([]);
-
-  useEffect(() => {
-    if (!isDetailOpen) return;
-    let active = true;
-    memberApi
-      .getMembers()
-      .then((list) => {
-        if (!active) return;
-        const activeList = list
-          .filter(
-            (m: { status?: string; isActive?: boolean }) =>
-              m.status === "active" || m.isActive === true
-          )
-          .map((m) => ({ id: m.id, name: m.name }));
-
-        if (user && !activeList.some((m) => m.id === user.id)) {
-          activeList.unshift({ id: user.id, name: user.name });
-        }
-
-        setMembers(activeList);
-      })
-      .catch(() => {
-        if (active && user) {
-          setMembers([{ id: user.id, name: user.name }]);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [isDetailOpen, user]);
+  const members = useDivisionMembers(isDetailOpen);
 
   const {
     register,
@@ -98,8 +69,6 @@ export function TaskDetailDialog() {
   const completedChecklist =
     selectedTask.checklistSummary?.completed ??
     checklists.filter((c) => c.isCompleted).length;
-  const progressPercent =
-    totalChecklist > 0 ? Math.round((completedChecklist / totalChecklist) * 100) : 0;
   const isChecklistIncomplete = totalChecklist > 0 && completedChecklist < totalChecklist;
 
   const onSubmit = async (values: TaskFormValues & { status: TaskStatus }) => {
@@ -128,48 +97,11 @@ export function TaskDetailDialog() {
       }`}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {/* Status Quick Switcher */}
-        <div className="space-y-1.5">
-          <Label required>Status Alur Kerja</Label>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { value: "todo", label: "To Do" },
-                { value: "in_progress", label: "In Progress" },
-                { value: "done", label: "Done" },
-              ] as const
-            ).map((item) => {
-              const isDoneBlocked = item.value === "done" && isChecklistIncomplete;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  disabled={isDoneBlocked}
-                  onClick={() => setValue("status", item.value)}
-                  title={
-                    isDoneBlocked
-                      ? "Selesaikan seluruh checklist kolaborator terlebih dahulu"
-                      : undefined
-                  }
-                  className={`rounded-lg border py-2 text-xs font-semibold uppercase tracking-wider font-heading transition-all ${
-                    currentStatus === item.value
-                      ? "border-palette-olive bg-palette-olive text-palette-cream shadow-sm"
-                      : isDoneBlocked
-                      ? "border-border bg-muted/40 text-muted-foreground/50 cursor-not-allowed"
-                      : "border-border bg-card text-muted-foreground hover:bg-palette-cream/40"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-          {isChecklistIncomplete && (
-            <p className="text-[11px] text-palette-brown/80 font-sans">
-              Status <strong>Done</strong> terkunci hingga seluruh checklist kolaborator selesai (100%).
-            </p>
-          )}
-        </div>
+        <TaskStatusSwitcher
+          value={currentStatus}
+          isChecklistIncomplete={isChecklistIncomplete}
+          onChange={(status) => setValue("status", status)}
+        />
 
         {/* Progres & Checklist Kolaborator 3 Kolom */}
         {user && (
