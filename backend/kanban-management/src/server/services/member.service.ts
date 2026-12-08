@@ -113,6 +113,41 @@ async function getScopedMember(
   return member;
 }
 
+async function getScopedDivisionUser(
+  memberId: string,
+  divisionId: string
+) {
+  const [member] = await db
+    .select({
+      id: users.id,
+      divisionId: users.divisionId,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      isActive: users.isActive,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, memberId),
+        eq(users.divisionId, divisionId),
+        inArray(users.role, ["member", "division_admin"])
+      )
+    )
+    .limit(1);
+
+  if (!member) {
+    throw new MemberServiceError(
+      "Anggota divisi tidak ditemukan.",
+      404
+    );
+  }
+
+  return member;
+}
+
 export async function getAllMembers(
   user: AuthenticatedUser
 ) {
@@ -204,11 +239,28 @@ export async function updateMember(
   const divisionId = getDivisionId(user);
 
   await ensureActiveDivision(divisionId);
-  await getScopedMember(memberId, divisionId);
+
+  if (memberId === user.id) {
+    throw new MemberServiceError(
+      "Anda tidak dapat mengubah data atau role akun Anda sendiri.",
+      403
+    );
+  }
+
+  const target = await getScopedDivisionUser(memberId, divisionId);
+
+  // Lindungi Division Admin lain kecuali jika memang sedang diturunkan kembali ke member
+  if (target.role !== "member" && input.role !== "member") {
+    throw new MemberServiceError(
+      "Data Division Admin lain tidak dapat diubah.",
+      403
+    );
+  }
 
   const updates: {
     name?: string;
     email?: string;
+    role?: "member" | "division_admin";
     updatedAt: Date;
   } = {
     updatedAt: new Date(),
@@ -216,6 +268,10 @@ export async function updateMember(
 
   if (input.name !== undefined) {
     updates.name = input.name;
+  }
+
+  if (input.role !== undefined) {
+    updates.role = input.role;
   }
 
   if (input.email !== undefined) {
@@ -251,8 +307,7 @@ export async function updateMember(
       .where(
         and(
           eq(users.id, memberId),
-          eq(users.divisionId, divisionId),
-          eq(users.role, "member")
+          eq(users.divisionId, divisionId)
         )
       );
   } catch (error) {
@@ -266,7 +321,7 @@ export async function updateMember(
     throw error;
   }
 
-  return getScopedMember(memberId, divisionId);
+  return getScopedDivisionUser(memberId, divisionId);
 }
 
 export async function updateMemberStatus(

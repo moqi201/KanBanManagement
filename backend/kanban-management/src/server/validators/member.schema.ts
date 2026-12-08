@@ -38,12 +38,15 @@ export const updateMemberSchema = z
       .max(191, "Email maksimal 191 karakter.")
       .transform((value) => value.toLowerCase())
       .optional(),
+
+    role: z.enum(["member", "division_admin"]).optional(),
   })
   .strict()
   .refine(
     (data) =>
       data.name !== undefined ||
-      data.email !== undefined,
+      data.email !== undefined ||
+      data.role !== undefined,
     {
       message: "Minimal satu field harus diubah.",
     }
