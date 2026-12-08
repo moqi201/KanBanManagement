@@ -24,8 +24,8 @@ export const registerViaInviteSchema = z.object({
     .transform((val) => val.toLowerCase()),
   password: z
     .string()
-    .min(8, "Password minimal 8 karakter.")
-    .max(100, "Password maksimal 100 karakter."),
+    .min(12, "Password minimal 12 karakter.")
+    .max(120, "Password maksimal 120 karakter."),
   divisionId: z.string().uuid("ID divisi tidak valid.").optional(),
 });
 
