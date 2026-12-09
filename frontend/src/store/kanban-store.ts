@@ -11,8 +11,30 @@ import { taskApi, taskChecklistApi } from "@/services/task-api";
 import { getStatusLabel } from "@/lib/task-meta";
 import { toast } from "@/store/toast-store";
 
+const TASKS_CACHE_KEY = "kanban_tasks_cache_v1";
+
+function loadCachedTasks(): Task[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = sessionStorage.getItem(TASKS_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Task[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCachedTasks(tasks: Task[]) {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(TASKS_CACHE_KEY, JSON.stringify(tasks));
+  } catch {
+    // Abaikan jika storage penuh
+  }
+}
+
 interface KanbanState {
   tasks: Task[];
+  hasLoadedOnce: boolean;
   isLoading: boolean;
   isSubmitting: boolean;
   error: string | null;
@@ -31,8 +53,16 @@ interface KanbanState {
   updateTask: (id: string, input: UpdateTaskInput) => Promise<boolean>;
   deleteTask: (id: string) => Promise<boolean>;
   moveTaskStatus: (id: string, newStatus: TaskStatus) => Promise<boolean>;
-  addChecklistItem: (taskId: string, title: string, assigneeId?: string | null) => Promise<boolean>;
-  toggleChecklistItem: (taskId: string, itemId: string, isCompleted: boolean) => Promise<boolean>;
+  addChecklistItem: (
+    taskId: string,
+    title: string,
+    assigneeId?: string | null
+  ) => Promise<boolean>;
+  toggleChecklistItem: (
+    taskId: string,
+    itemId: string,
+    isCompleted: boolean
+  ) => Promise<boolean>;
   deleteChecklistItem: (taskId: string, itemId: string) => Promise<boolean>;
 
   setSearch: (search: string) => void;
@@ -54,12 +84,19 @@ interface KanbanState {
 const replaceTaskInState = (
   state: Pick<KanbanState, "tasks" | "selectedTask">,
   updated: Task
-) => ({
-  tasks: state.tasks.map((t) => (t.id === updated.id ? updated : t)),
-  selectedTask: state.selectedTask?.id === updated.id ? updated : state.selectedTask,
-});
+) => {
+  const nextTasks = state.tasks.map((t) => (t.id === updated.id ? updated : t));
+  saveCachedTasks(nextTasks);
+  return {
+    tasks: nextTasks,
+    selectedTask:
+      state.selectedTask?.id === updated.id ? updated : state.selectedTask,
+  };
+};
 
 export const useKanbanStore = create<KanbanState>((set, get) => {
+  const initialCachedTasks = loadCachedTasks();
+
   const runChecklistMutation = async (
     action: () => Promise<Task>,
     fallbackError: string,
@@ -77,7 +114,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
   };
 
   return {
-    tasks: [],
+    tasks: initialCachedTasks,
+    hasLoadedOnce: initialCachedTasks.length > 0,
     isLoading: false,
     isSubmitting: false,
     error: null,
@@ -92,7 +130,16 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
     isDeleteConfirmOpen: false,
 
     fetchTasks: async (customFilters?: TaskFilters) => {
-      set({ isLoading: true, error: null });
+      const { hasLoadedOnce, tasks: currentTasks } = get();
+      // Tampilkan loading HANYA jika data belum pernah dimuat sama sekali
+      const shouldShowSkeleton = !hasLoadedOnce && currentTasks.length === 0;
+
+      if (shouldShowSkeleton) {
+        set({ isLoading: true, error: null });
+      } else {
+        set({ error: null });
+      }
+
       try {
         const { search, statusFilter, priorityFilter } = get();
         const activeFilters: TaskFilters = {
@@ -102,25 +149,46 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
             (statusFilter !== "all" ? (statusFilter as TaskStatus) : undefined),
           priority:
             customFilters?.priority ??
-            (priorityFilter !== "all" ? (priorityFilter as TaskPriority) : undefined),
+            (priorityFilter !== "all"
+              ? (priorityFilter as TaskPriority)
+              : undefined),
         };
 
         const tasks = await taskApi.getTasks(activeFilters);
-        set({ tasks, isLoading: false, error: null });
+        saveCachedTasks(tasks);
+        set({
+          tasks,
+          hasLoadedOnce: true,
+          isLoading: false,
+          error: null,
+        });
       } catch (err) {
         const message =
           err instanceof Error ? err.message : "Gagal memuat daftar tugas";
-        set({ error: message, isLoading: false });
+        set({
+          error: message,
+          hasLoadedOnce: true,
+          isLoading: false,
+        });
       }
     },
 
     addTask: async (input: CreateTaskInput) => {
       set({ isSubmitting: true, error: null });
       try {
-        await taskApi.createTask(input);
-        await get().fetchTasks();
-        set({ isSubmitting: false, isCreateOpen: false });
+        const created = await taskApi.createTask(input);
+        set((state) => {
+          const nextTasks = [created, ...state.tasks];
+          saveCachedTasks(nextTasks);
+          return {
+            tasks: nextTasks,
+            hasLoadedOnce: true,
+            isSubmitting: false,
+            isCreateOpen: false,
+          };
+        });
         toast.success("Tugas baru berhasil ditambahkan");
+        get().fetchTasks();
         return true;
       } catch (err) {
         const message =
@@ -133,8 +201,14 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
 
     updateTask: async (id: string, input: UpdateTaskInput) => {
       const currentTask = get().tasks.find((t) => t.id === id);
-      if (currentTask?.status === "done" && input.status && input.status !== "done") {
-        toast.error("Tugas yang sudah selesai tidak dapat diubah statusnya lagi.");
+      if (
+        currentTask?.status === "done" &&
+        input.status &&
+        input.status !== "done"
+      ) {
+        toast.error(
+          "Tugas yang sudah selesai tidak dapat diubah statusnya lagi."
+        );
         return false;
       }
 
@@ -160,13 +234,17 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
       set({ isSubmitting: true, error: null });
       try {
         await taskApi.deleteTask(id);
-        set((state) => ({
-          tasks: state.tasks.filter((t) => t.id !== id),
-          selectedTask: null,
-          isDetailOpen: false,
-          isDeleteConfirmOpen: false,
-          isSubmitting: false,
-        }));
+        set((state) => {
+          const nextTasks = state.tasks.filter((t) => t.id !== id);
+          saveCachedTasks(nextTasks);
+          return {
+            tasks: nextTasks,
+            selectedTask: null,
+            isDetailOpen: false,
+            isDeleteConfirmOpen: false,
+            isSubmitting: false,
+          };
+        });
         toast.info("Tugas berhasil dihapus");
         return true;
       } catch (err) {
@@ -191,7 +269,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
         newStatus === "done" &&
         currentTask.checklistSummary &&
         currentTask.checklistSummary.total > 0 &&
-        currentTask.checklistSummary.completed < currentTask.checklistSummary.total
+        currentTask.checklistSummary.completed <
+          currentTask.checklistSummary.total
       ) {
         toast.error(
           "Selesaikan seluruh checklist terlebih dahulu sebelum memindahkan ke Done."
@@ -200,11 +279,13 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
       }
 
       const previousTasks = get().tasks;
-      set((state) => ({
-        tasks: state.tasks.map((t) =>
+      set((state) => {
+        const nextTasks = state.tasks.map((t) =>
           t.id === id ? { ...t, status: newStatus } : t
-        ),
-      }));
+        );
+        saveCachedTasks(nextTasks);
+        return { tasks: nextTasks };
+      });
 
       try {
         await taskApi.updateTask(id, { status: newStatus });
@@ -213,6 +294,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
         );
         return true;
       } catch {
+        saveCachedTasks(previousTasks);
         set({ tasks: previousTasks, error: "Gagal memindahkan status tugas" });
         toast.error("Gagal memindahkan status tugas");
         return false;

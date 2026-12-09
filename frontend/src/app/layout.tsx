@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Oswald, Plus_Jakarta_Sans } from "next/font/google";
 import { Providers } from "@/app/providers";
+// @ts-ignore Next.js handles global CSS imports at build time.
 import "./globals.css";
 
 const fontSans = Plus_Jakarta_Sans({

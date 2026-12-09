@@ -20,12 +20,8 @@ export default function ProtectedLayout({
     }
   }, [isCheckingSession, isAuthenticated, router]);
 
-  if (isCheckingSession) {
-    return <PageSessionSkeleton />;
-  }
-
   if (!user) {
-    return null;
+    return isCheckingSession ? <PageSessionSkeleton /> : null;
   }
 
   const isPlatformAdmin = user.role === "platform_admin";
