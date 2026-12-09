@@ -22,8 +22,17 @@ import { Button } from "@/components/ui/button";
 export default function DashboardPage() {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuthStore();
-  const { tasks, isLoading, error, fetchTasks, openCreate, onlyMyTasks } =
-    useKanbanStore();
+  const {
+    tasks,
+    isLoading,
+    error,
+    fetchTasks,
+    openCreate,
+    search,
+    statusFilter,
+    priorityFilter,
+    onlyMyTasks,
+  } = useKanbanStore();
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   const isPlatformAdmin = user?.role === "platform_admin";
@@ -42,17 +51,34 @@ export default function DashboardPage() {
 
   if (!user) return null;
 
-  const displayTasks =
-    onlyMyTasks && user
-      ? tasks.filter(
-          (t) =>
-            t.assigned_to === user.id ||
-            (t.assignee_name &&
-              t.assignee_name.toLowerCase() === user.name.toLowerCase()) ||
-            t.assignees?.some((a) => a.id === user.id) ||
-            t.checklists?.some((c) => c.assignee?.id === user.id)
-        )
-      : tasks;
+  const displayTasks = tasks.filter((t) => {
+    if (statusFilter !== "all" && t.status !== statusFilter) {
+      return false;
+    }
+
+    if (priorityFilter !== "all" && t.priority !== priorityFilter) {
+      return false;
+    }
+
+    if (search.trim() !== "") {
+      const q = search.toLowerCase();
+      const matchTitle = t.title.toLowerCase().includes(q);
+      const matchDesc = (t.description || "").toLowerCase().includes(q);
+      if (!matchTitle && !matchDesc) return false;
+    }
+
+    if (onlyMyTasks && user) {
+      const isMine =
+        t.assigned_to === user.id ||
+        (t.assignee_name &&
+          t.assignee_name.toLowerCase() === user.name.toLowerCase()) ||
+        t.assignees?.some((a) => a.id === user.id) ||
+        t.checklists?.some((c) => c.assignee?.id === user.id);
+      if (!isMine) return false;
+    }
+
+    return true;
+  });
 
   const inProgressCount = displayTasks.filter(
     (t) => t.status === "in_progress"

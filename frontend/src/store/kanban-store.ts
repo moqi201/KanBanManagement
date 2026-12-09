@@ -2,8 +2,6 @@ import { create } from "zustand";
 import {
   CreateTaskInput,
   Task,
-  TaskFilters,
-  TaskPriority,
   TaskStatus,
   UpdateTaskInput,
 } from "@/types/task";
@@ -48,7 +46,7 @@ interface KanbanState {
   isDetailOpen: boolean;
   isDeleteConfirmOpen: boolean;
 
-  fetchTasks: (customFilters?: TaskFilters) => Promise<void>;
+  fetchTasks: () => Promise<void>;
   addTask: (input: CreateTaskInput) => Promise<boolean>;
   updateTask: (id: string, input: UpdateTaskInput) => Promise<boolean>;
   deleteTask: (id: string) => Promise<boolean>;
@@ -129,9 +127,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
     isDetailOpen: false,
     isDeleteConfirmOpen: false,
 
-    fetchTasks: async (customFilters?: TaskFilters) => {
+    fetchTasks: async () => {
       const { hasLoadedOnce, tasks: currentTasks } = get();
-      // Tampilkan loading HANYA jika data belum pernah dimuat sama sekali
       const shouldShowSkeleton = !hasLoadedOnce && currentTasks.length === 0;
 
       if (shouldShowSkeleton) {
@@ -141,20 +138,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
       }
 
       try {
-        const { search, statusFilter, priorityFilter } = get();
-        const activeFilters: TaskFilters = {
-          search: customFilters?.search ?? (search || undefined),
-          status:
-            customFilters?.status ??
-            (statusFilter !== "all" ? (statusFilter as TaskStatus) : undefined),
-          priority:
-            customFilters?.priority ??
-            (priorityFilter !== "all"
-              ? (priorityFilter as TaskPriority)
-              : undefined),
-        };
-
-        const tasks = await taskApi.getTasks(activeFilters);
+        // Ambil semua tugas divisi agar filter di frontend instan 0ms
+        const tasks = await taskApi.getTasks();
         saveCachedTasks(tasks);
         set({
           tasks,
@@ -323,39 +308,24 @@ export const useKanbanStore = create<KanbanState>((set, get) => {
       return ok;
     },
 
-    setSearch: (search: string) => {
-      set({ search });
-      get().fetchTasks();
-    },
+    setSearch: (search: string) => set({ search }),
 
-    setStatusFilter: (statusFilter: string) => {
-      set({ statusFilter });
-      get().fetchTasks();
-    },
+    setStatusFilter: (statusFilter: string) => set({ statusFilter }),
 
-    setPriorityFilter: (priorityFilter: string) => {
-      set({ priorityFilter });
-      get().fetchTasks();
-    },
+    setPriorityFilter: (priorityFilter: string) => set({ priorityFilter }),
 
     toggleOnlyMyTasks: () =>
       set((state) => ({ onlyMyTasks: !state.onlyMyTasks })),
 
     setOnlyMyTasks: (onlyMyTasks: boolean) => set({ onlyMyTasks }),
 
-    resetFilters: () => {
+    resetFilters: () =>
       set({
         search: "",
         statusFilter: "all",
         priorityFilter: "all",
         onlyMyTasks: false,
-      });
-      get().fetchTasks({
-        search: undefined,
-        status: undefined,
-        priority: undefined,
-      });
-    },
+      }),
 
     setSelectedTask: (task: Task | null) => set({ selectedTask: task }),
     openCreate: () => set({ isCreateOpen: true, error: null }),
