@@ -53,9 +53,10 @@ export function TaskCollabChecklistPanel({
     }
   };
 
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+  const handleAdd = async (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (!newTitle.trim() || isAdding) return;
     try {
       setIsAdding(true);
       const updated = await taskChecklistApi.addItem(task.id, {
@@ -175,12 +176,19 @@ export function TaskCollabChecklistPanel({
         </div>
       )}
 
-      {/* Form Tambah Bagian Tugas Kolaborasi */}
-      <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-1.5 pt-1">
+      {/* Input Tambah Bagian Tugas Kolaborasi (tanpa nested <form>) */}
+      <div className="flex flex-wrap items-center gap-1.5 pt-1">
         <input
           type="text"
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.stopPropagation();
+              handleAdd();
+            }
+          }}
           placeholder="Tambah bagian tugas..."
           className="h-8 flex-1 min-w-[140px] rounded-md border border-border bg-card px-2.5 text-xs text-palette-brown placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-palette-olive font-sans"
         />
@@ -198,14 +206,15 @@ export function TaskCollabChecklistPanel({
           ))}
         </select>
         <button
-          type="submit"
+          type="button"
+          onClick={() => handleAdd()}
           disabled={isAdding || !newTitle.trim()}
           className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-[11px] font-heading font-semibold uppercase tracking-wider text-palette-brown hover:bg-palette-cream/50 disabled:opacity-50"
         >
           <Plus className="h-3 w-3" />
           Tambah
         </button>
-      </form>
+      </div>
     </div>
   );
 }

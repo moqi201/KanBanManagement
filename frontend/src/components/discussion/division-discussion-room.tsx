@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, MessageSquare } from "lucide-react";
 import { discussionApi } from "@/services/discussion-api";
+import { memberApi } from "@/services/member-api";
 import type { DiscussionMessage } from "@/types/discussion";
 import { markDiscussionAsRead } from "@/hooks/use-discussion-notifications";
 import { useAuthStore } from "@/store/auth-store";
@@ -22,6 +23,9 @@ export function DivisionDiscussionRoom({
 }: DivisionDiscussionRoomProps) {
   const { user } = useAuthStore();
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
+  const [divisionMembers, setDivisionMembers] = useState<
+    { id: string; name: string }[]
+  >([]);
   const [content, setContent] = useState("");
   const [replyingTo, setReplyingTo] = useState<DiscussionMessage | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -34,15 +38,43 @@ export function DivisionDiscussionRoom({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const shouldAutoScrollRef = useRef(true);
 
+  useEffect(() => {
+    let isMounted = true;
+    async function loadMembers() {
+      try {
+        const members = await memberApi.getMembers();
+        if (!isMounted) return;
+        const activeMembers = members
+          .filter((m) => m.id !== currentUserId && m.status === "active")
+          .map((m) => ({ id: m.id, name: m.name }));
+        setDivisionMembers(activeMembers);
+      } catch {
+        // Fallback otomatis ke peserta dari riwayat pesan jika gagal memuat anggota
+      }
+    }
+    loadMembers();
+    return () => {
+      isMounted = false;
+    };
+  }, [currentUserId]);
+
   const participants = useMemo(() => {
     const map = new Map<string, { id: string; name: string }>();
+
+    for (const member of divisionMembers) {
+      if (member.id !== currentUserId && !map.has(member.id)) {
+        map.set(member.id, { id: member.id, name: member.name });
+      }
+    }
+
     for (const m of messages) {
       if (m.senderId !== currentUserId && !map.has(m.senderId)) {
         map.set(m.senderId, { id: m.senderId, name: m.senderName });
       }
     }
+
     return Array.from(map.values());
-  }, [messages, currentUserId]);
+  }, [divisionMembers, messages, currentUserId]);
 
   const filteredMentions = useMemo(() => {
     if (mentionQuery === null) return [];
